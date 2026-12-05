@@ -1,0 +1,48 @@
+name: Publish Raheeq Mobile PWA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish Blazor PWA
+        run: dotnet publish src/Raheeq.Mobile/Raheeq.Mobile.csproj -c Release -o _site
+      - name: Configure repository base path
+        shell: bash
+        run: |
+          REPO="/${GITHUB_REPOSITORY#*/}/"
+          sed -i "s#<base href=\"/\" />#<base href=\"${REPO}\" />#" _site/wwwroot/index.html
+          sed -i "s#const base = \"./\";#const base = \"${REPO}\";#" _site/wwwroot/service-worker.js
+          cp _site/wwwroot/index.html _site/wwwroot/404.html
+          touch _site/wwwroot/.nojekyll
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site/wwwroot
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
