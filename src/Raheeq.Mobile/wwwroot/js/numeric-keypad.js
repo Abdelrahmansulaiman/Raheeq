@@ -10,6 +10,7 @@
     if (key === 'clear') active.value='';
     else if (key === 'back') active.value=active.value.slice(0,-1);
     else if (key === '.' && active.value.includes('.')) return;
+    else if (key === '.') { active.value += '.'; return; }
     else active.value += key;
     emit();
   };
