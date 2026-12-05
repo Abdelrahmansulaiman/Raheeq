@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\Raheeq.Core\Raheeq.Core.csproj" />
     <ProjectReference Include="..\Raheeq.Infrastructure\Raheeq.Infrastructure.csproj" />
     <ProjectReference Include="..\Raheeq.Shared.UI\Raheeq.Shared.UI.csproj" />
