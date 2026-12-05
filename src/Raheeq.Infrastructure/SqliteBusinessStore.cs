@@ -5,6 +5,7 @@ namespace Raheeq.Infrastructure;
 
 public sealed class SqliteBusinessStore(DbContextOptions<RaheeqDbContext> options) : IBusinessStore
 {
+    public Task<SyncResult> ImportSyncAsync(SyncBatch batch, CancellationToken ct = default) => new SyncImportService(options).ImportAsync(batch, ct);
     public async Task<IReadOnlyList<Product>> GetProductsAsync(CancellationToken ct = default) { await using var db = new RaheeqDbContext(options); return await db.Products.AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct); }
     public async Task<IReadOnlyList<Order>> GetOrdersAsync(CancellationToken ct = default) { await using var db = new RaheeqDbContext(options); return await db.Orders.AsNoTracking().Include(x => x.Lines).Include(x => x.Gifts).OrderByDescending(x => x.Date).ToListAsync(ct); }
     public async Task<IReadOnlyList<Expense>> GetExpensesAsync(CancellationToken ct = default) { await using var db = new RaheeqDbContext(options); return await db.Expenses.AsNoTracking().Where(x => !x.IsDeleted).OrderByDescending(x => x.Date).ToListAsync(ct); }

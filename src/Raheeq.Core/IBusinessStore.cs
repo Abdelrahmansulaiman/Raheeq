@@ -13,4 +13,5 @@ public interface IBusinessStore
     Task SaveProductAsync(Product product, CancellationToken cancellationToken = default);
     Task SaveSettingsAsync(BusinessSettings settings, CancellationToken cancellationToken = default);
     Task<string> BackupAsync(CancellationToken cancellationToken = default);
+    Task<SyncResult> ImportSyncAsync(SyncBatch batch, CancellationToken cancellationToken = default);
 }
