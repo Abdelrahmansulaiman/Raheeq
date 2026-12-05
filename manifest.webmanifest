@@ -1,0 +1,24 @@
+{
+  "name": "رحيق",
+  "short_name": "رحيق",
+  "id": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fffaf0",
+  "theme_color": "#b66b05",
+  "lang": "ar",
+  "dir": "rtl",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "raheeq-logo.jpg",
+      "type": "image/jpeg",
+      "sizes": "512x512"
+    },
+    {
+      "src": "raheeq-logo.jpg",
+      "type": "image/jpeg",
+      "sizes": "192x192"
+    }
+  ]
+}
