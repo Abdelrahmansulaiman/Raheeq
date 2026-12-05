@@ -3,6 +3,6 @@
 @inject OfflineOrderStore Store
 <PageTitle>المزامنة | رحيق</PageTitle>
 <div class="page-head"><div><h1>المزامنة</h1><p>حماية السجلات المحفوظة على الهاتف</p></div></div>
-<section class="order-card sync-card"><div class="sync-count"><strong>@pending</strong><span>سجل غير متزامن</span></div><p>صدّر نسخة من السجلات المعلقة لاستيرادها في تطبيق Windows. لا تحذف البيانات من الهاتف حتى تتلقى تأكيد الاستيراد.</p><button class="primary" @onclick="Export">تصدير السجلات المعلقة</button></section>
+<section class="order-card sync-card"><div class="sync-count"><strong>@pending</strong><span>سجل غير متزامن</span></div><p>صدّر نسخة من السجلات المعلقة لاستيرادها في تطبيق Windows. لا تحذف البيانات من الهاتف حتى تتلقى تأكيد الاستيراد.</p><button class="primary" @onclick="Export">تصدير السجلات المعلقة</button>@if(!string.IsNullOrWhiteSpace(message)){<p class="success">@message</p>}</section>
 <section class="notice"><b>المزامنة عبر Wi‑Fi</b><p>شغّل نقطة المزامنة المؤقتة من تطبيق Windows ثم افتح رابط الاقتران على نفس الشبكة. يلزم HTTPS موثوق على iPhone.</p></section>
-@code{int pending;protected override async Task OnInitializedAsync()=>pending=await Store.PendingCountAsync();async Task Export()=>await Store.ExportPendingAsync();}
+@code{int pending;string? message;protected override async Task OnInitializedAsync()=>pending=await Store.PendingCountAsync();async Task Export(){try{await Store.ExportPendingAsync();message="تم تجهيز ملف المزامنة ومشاركته أو تنزيله";}catch(Exception ex){message=$"فشل التصدير: {ex.Message}";}}}
