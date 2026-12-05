@@ -26,6 +26,7 @@ public sealed class Purchase
     public decimal QuantityKg { get; set; }
     public decimal AcquisitionCostPerKg { get; set; }
     public decimal TotalAmount => QuantityKg * AcquisitionCostPerKg;
+    public decimal AmountPaid { get; set; }
     public string? Notes { get; set; }
     public long Version { get; set; } = 1;
     public bool IsDeleted { get; set; }
