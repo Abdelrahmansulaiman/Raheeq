@@ -1,7 +1,7 @@
 (() => {
   const mobile = () => matchMedia('(max-width: 700px) and (pointer: coarse)').matches;
   let active = null, sheet = null;
-  const normalize = v => String(v ?? '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٫]/g,'.').replace(/[٬]/g,'');
+  const normalize = v => String(v ?? '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٫,]/g,'.').replace(/[٬]/g,'');
   const emit = () => { active.value = normalize(active.value); active.dispatchEvent(new Event('input', {bubbles:true})); active.dispatchEvent(new Event('change', {bubbles:true})); };
   const close = () => { if (!active) return; active.readOnly=false; active.setAttribute('type','number'); active.removeAttribute('inputmode'); active.classList.remove('numeric-keypad-active'); active.blur(); sheet?.remove(); sheet=null; active=null; };
   const press = key => {
