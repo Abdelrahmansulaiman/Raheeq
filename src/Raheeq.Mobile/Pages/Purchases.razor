@@ -1,0 +1,9 @@
+@page "/purchases"
+@using Raheeq.Core
+@using Raheeq.Mobile.Services
+@inject OfflineOrderStore Store
+<PageTitle>المشتريات | رحيق</PageTitle>
+<div class="page-head"><div><h1>المشتريات</h1><p>سجّل توريد المخزون</p></div></div>
+<section class="order-card"><label>المنتج<select @bind="productName"><option>عسل جبلي</option><option>عسل زهور</option><option>شهد عسل</option><option>عسل بالمكسرات</option></select></label><label>الكمية بالكغم<InputNumber @bind-Value="draft.QuantityKg"/></label><label>تكلفة الكغم<InputNumber @bind-Value="draft.AcquisitionCostPerKg"/></label><div class="live-total"><span>الإجمالي<b>₪ @draft.TotalAmount</b></span></div><button class="primary" @onclick="Save">حفظ الشراء</button></section>
+@foreach(var p in rows.OrderByDescending(x=>x.Date)){<article class="list-card"><div><b>@p.QuantityKg كغم</b><small>@p.Date · @p.Notes</small></div><strong>₪ @p.TotalAmount</strong></article>}
+@code{Purchase draft=new(){AcquisitionCostPerKg=20};string productName="عسل جبلي";List<Purchase> rows=[];protected override async Task OnInitializedAsync()=>rows=await Store.GetPurchasesAsync();async Task Save(){if(draft.QuantityKg<=0)return;draft.Notes=productName;await Store.SavePurchaseAsync(draft);rows.Add(draft);draft=new(){AcquisitionCostPerKg=20};}}

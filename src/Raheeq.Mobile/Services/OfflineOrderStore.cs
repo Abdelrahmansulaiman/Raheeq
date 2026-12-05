@@ -1,0 +1,34 @@
+using Microsoft.JSInterop;
+using Raheeq.Core;
+
+namespace Raheeq.Mobile.Services;
+
+public sealed class OfflineOrderStore(IJSRuntime js)
+{
+    public ValueTask<MobileBusinessSettings?> GetSettingsAsync() => js.InvokeAsync<MobileBusinessSettings?>("raheeqDb.getSettings");
+    public ValueTask SaveSettingsAsync(MobileBusinessSettings settings) => js.InvokeVoidAsync("raheeqDb.putSettings", settings);
+    public ValueTask SaveAsync(Order order) => js.InvokeVoidAsync("raheeqDb.put", "orders", order);
+    public async ValueTask<List<Order>> GetAllAsync() => await js.InvokeAsync<List<Order>>("raheeqDb.getAll", "orders") ?? [];
+    public ValueTask<int> PendingCountAsync() => js.InvokeAsync<int>("raheeqDb.pendingCount");
+    public ValueTask SaveExpenseAsync(Expense expense) => js.InvokeVoidAsync("raheeqDb.put", "expenses", expense);
+    public async ValueTask<List<Expense>> GetExpensesAsync() => await js.InvokeAsync<List<Expense>>("raheeqDb.getAll", "expenses") ?? [];
+    public ValueTask SavePurchaseAsync(Purchase purchase) => js.InvokeVoidAsync("raheeqDb.put", "purchases", purchase);
+    public async ValueTask<List<Purchase>> GetPurchasesAsync() => await js.InvokeAsync<List<Purchase>>("raheeqDb.getAll", "purchases") ?? [];
+    public ValueTask ExportPendingAsync() => js.InvokeVoidAsync("raheeqDb.exportPending");
+}
+
+public sealed class MobileBusinessSettings
+{
+    public string Id { get; set; } = "business";
+    public decimal MountainRetailPrice { get; set; } = 130m;
+    public decimal MountainWholesalePrice { get; set; } = 55m;
+    public decimal WildflowerRetailPrice { get; set; } = 100m;
+    public decimal WildflowerWholesalePrice { get; set; } = 55m;
+    public decimal AcquisitionCostPerKg { get; set; } = 20m;
+    public decimal WestBankDelivery { get; set; } = 20m;
+    public decimal JerusalemDelivery { get; set; } = 30m;
+    public decimal InsideDelivery { get; set; } = 70m;
+    public decimal DailyAdvertisingBudget { get; set; } = 50m;
+    public decimal MonthlyProfitTarget { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
+}

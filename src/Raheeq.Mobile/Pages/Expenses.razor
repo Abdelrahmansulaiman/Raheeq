@@ -1,0 +1,9 @@
+@page "/expenses"
+@using Raheeq.Core
+@using Raheeq.Mobile.Services
+@inject OfflineOrderStore Store
+<PageTitle>المصاريف | رحيق</PageTitle>
+<div class="page-head"><div><h1>المصاريف</h1><p>تُحفظ محلياً قبل المزامنة</p></div></div>
+<section class="order-card"><label>التصنيف<select @bind="draft.Category"><option>Advertising</option><option>Delivery</option><option>Packaging</option><option>Transportation</option><option>Other</option></select></label><label>المبلغ<InputNumber @bind-Value="draft.Amount"/></label><label>ملاحظات<InputText @bind-Value="draft.Notes"/></label><button class="primary" @onclick="Save">حفظ المصروف</button></section>
+@foreach(var e in rows.OrderByDescending(x=>x.Date)){<article class="list-card"><div><b>@e.Category</b><small>@e.Date · @e.Notes</small></div><strong>₪ @e.Amount</strong></article>}
+@code{Expense draft=new();List<Expense> rows=[];protected override async Task OnInitializedAsync()=>rows=await Store.GetExpensesAsync();async Task Save(){if(draft.Amount<=0)return;await Store.SaveExpenseAsync(draft);rows.Add(draft);draft=new();}}

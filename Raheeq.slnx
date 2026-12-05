@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Raheeq.Core/Raheeq.Core.csproj" />
+    <Project Path="src/Raheeq.Desktop/Raheeq.Desktop.csproj" />
+    <Project Path="src/Raheeq.Infrastructure/Raheeq.Infrastructure.csproj" />
+    <Project Path="src/Raheeq.Mobile/Raheeq.Mobile.csproj" />
+    <Project Path="src/Raheeq.Shared.UI/Raheeq.Shared.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Raheeq.Tests/Raheeq.Tests.csproj" />
+  </Folder>
+</Solution>
