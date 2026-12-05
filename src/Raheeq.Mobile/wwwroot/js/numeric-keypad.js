@@ -20,6 +20,6 @@
     sheet.innerHTML='<div class="numeric-keypad-head"><b>إدخال رقم</b><button type="button" data-key="done">تم</button></div><div class="numeric-keypad-grid">'+['1','2','3','4','5','6','7','8','9','.','0','back'].map(k=>`<button type="button" data-key="${k}">${k==='back'?'⌫':k}</button>`).join('')+'</div><button type="button" class="numeric-keypad-clear" data-key="clear">مسح</button>';
     sheet.addEventListener('click', e => { const b=e.target.closest('[data-key]'); if(b) press(b.dataset.key); }); document.body.appendChild(sheet);
   };
-  const wire = () => document.querySelectorAll('input[type="number"]').forEach(i => { i.lang='en-US'; i.dir='ltr'; if (!i.dataset.customKeypad) { i.dataset.customKeypad='1'; i.addEventListener('focus', () => open(i)); } });
+  const wire = () => document.querySelectorAll('input[type="number"]').forEach(i => { i.lang='en-US'; i.dir='ltr'; if (!i.dataset.customKeypad) { i.dataset.customKeypad='1'; i.readOnly=true; i.setAttribute('inputmode','none'); i.addEventListener('pointerdown', e => { e.preventDefault(); open(i); }); i.addEventListener('focus', () => { if (!active) open(i); }); } });
   new MutationObserver(wire).observe(document.documentElement,{childList:true,subtree:true}); wire();
 })();

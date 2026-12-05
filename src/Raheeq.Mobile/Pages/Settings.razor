@@ -3,6 +3,7 @@
 @inject OfflineOrderStore Store
 <PageTitle>الإعدادات | رحيق</PageTitle>
 <div class="page-head"><div><h1>الإعدادات</h1><p>تُحفظ محليًا وتُستخدم أثناء العمل بدون إنترنت</p></div></div>
+<div class="notice" dir="rtl"><strong>إصدار التطبيق: v1.0.0-keypad-2026.12.05</strong><br/><small>إذا ظهر إصدار أقدم، أغلق التطبيق وافتحه مجددًا مع اتصال بالإنترنت لتحديث Service Worker.</small></div>
 <EditForm Model="settings" OnValidSubmit="Save" class="order-card">
  <div class="field-row"><label>سعر جبلي قطاعي<InputNumber @bind-Value="settings.MountainRetailPrice" /></label><label>سعر جبلي جملة<InputNumber @bind-Value="settings.MountainWholesalePrice" /></label></div>
  <div class="field-row"><label>سعر زهور قطاعي<InputNumber @bind-Value="settings.WildflowerRetailPrice" /></label><label>سعر زهور جملة<InputNumber @bind-Value="settings.WildflowerWholesalePrice" /></label></div>
