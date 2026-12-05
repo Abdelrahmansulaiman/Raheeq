@@ -1,3 +1,10 @@
+(() => {
+ const arabic='٠١٢٣٤٥٦٧٨٩', persian='۰۱۲۳۴۵۶۷۸۹';
+ const normalize=v=>String(v??'').replace(/[٠-٩]/g,c=>String(arabic.indexOf(c))).replace(/[۰-۹]/g,c=>String(persian.indexOf(c))).replace(/[٫]/g,'.').replace(/[٬]/g,'');
+ const apply=()=>document.querySelectorAll('input[type="number"],input[type="tel"]').forEach(i=>{i.inputMode=i.type==='tel'?'tel':'decimal';i.lang='en-US';i.dir='ltr';if(!i.dataset.raheeqNumeric){i.dataset.raheeqNumeric='1';i.addEventListener('input',()=>{const x=normalize(i.value);if(x!==i.value){i.value=x;i.dispatchEvent(new Event('input',{bubbles:true}));}})}});
+ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',apply); else apply();
+ new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true});
+})();
 window.raheeqDb = (() => {
  const open = () => new Promise((resolve,reject) => { const r=indexedDB.open('raheeq',2); r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('orders'))d.createObjectStore('orders',{keyPath:'id'});if(!d.objectStoreNames.contains('expenses'))d.createObjectStore('expenses',{keyPath:'id'});if(!d.objectStoreNames.contains('purchases'))d.createObjectStore('purchases',{keyPath:'id'});if(!d.objectStoreNames.contains('settings'))d.createObjectStore('settings',{keyPath:'id'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error); });
  const transaction = async (store,mode,run) => { const db=await open(); return new Promise((resolve,reject)=>{const tx=db.transaction(store,mode);const req=run(tx.objectStore(store));req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();});};
