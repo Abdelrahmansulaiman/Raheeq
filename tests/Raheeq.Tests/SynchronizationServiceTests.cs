@@ -45,6 +45,38 @@ public sealed class SynchronizationServiceTests
         Assert.Equal(20m, Assert.Single(Assert.Single(pulled.Payload.Orders).Lines).HistoricalAcquisitionCostPerKg);
     }
 
+    [Fact]
+    public async Task ExistingDesktopAndLegacyMobileOrdersAreBothPreserved()
+    {
+        await using var fixture = await SyncFixture.CreateAsync();
+        var desktop = NewOrder(customer: "Desktop");
+        var mobile = NewOrder(customer: "Mobile");
+        await fixture.Service.PushAsync(new([desktop], [], [], [], null));
+        await fixture.Service.PushAsync(new([mobile], [], [], [], null));
+        var rows = (await fixture.Service.PullAsync()).Payload.Orders;
+        Assert.Equal(2, rows.Count);
+        Assert.Contains(rows, x => x.Id == desktop.Id);
+        Assert.Contains(rows, x => x.Id == mobile.Id);
+    }
+
+    [Fact]
+    public async Task TenRetriesNeverDuplicateAnOrder()
+    {
+        await using var fixture = await SyncFixture.CreateAsync();
+        var order = NewOrder(); var payload = new SyncPayload([order], [], [], [], null);
+        for (var i = 0; i < 10; i++) Assert.Contains(order.Id, (await fixture.Service.PushAsync(payload)).Acknowledged);
+        Assert.Single((await fixture.Service.PullAsync()).Payload.Orders);
+    }
+
+    [Fact]
+    public async Task EmptyIncomingPayloadNeverDeletesExistingRecords()
+    {
+        await using var fixture = await SyncFixture.CreateAsync();
+        var order = NewOrder(); await fixture.Service.PushAsync(new([order], [], [], [], null));
+        await fixture.Service.PushAsync(new([], [], [], [], null));
+        Assert.Equal(order.Id, Assert.Single((await fixture.Service.PullAsync()).Payload.Orders).Id);
+    }
+
     private static Order NewOrder(Guid? id = null, string customer = "Legacy mobile", long version = 1)
     {
         var order = new Order { CustomerName = customer, Version = version };

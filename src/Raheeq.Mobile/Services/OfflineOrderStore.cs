@@ -19,6 +19,10 @@ public sealed class OfflineOrderStore(IJSRuntime js)
     public ValueTask<MobileSyncStatus?> SyncNowAsync() => js.InvokeAsync<MobileSyncStatus?>("raheeqDb.syncNow");
     public ValueTask<MobileSyncStatus?> GetSyncStatusAsync() => js.InvokeAsync<MobileSyncStatus?>("raheeqDb.config");
     public ValueTask StartAutomaticSyncAsync() => js.InvokeVoidAsync("raheeqDb.startAutoSync");
+    public ValueTask<RecoveryPreview> PreviewRecoveryAsync() => js.InvokeAsync<RecoveryPreview>("raheeqDb.previewRecovery");
+    public ValueTask<RecoveryPreview> StageRecoveryJsonAsync(string json, string fileName) => js.InvokeAsync<RecoveryPreview>("raheeqDb.stageRecoveryJson", json, fileName);
+    public ValueTask<RecoveryResult> CommitRecoveryAsync() => js.InvokeAsync<RecoveryResult>("raheeqDb.commitRecovery");
+    public ValueTask ExportRecoveryBackupAsync() => js.InvokeVoidAsync("raheeqDb.exportRecoveryBackup");
 }
 
 public sealed class MobileBusinessSettings
@@ -48,4 +52,21 @@ public sealed class MobileSyncStatus
     public int Received { get; set; }
     public List<Guid> Conflicts { get; set; } = [];
     public string? AccessToken { get; set; }
+}
+
+public sealed class RecoveryPreview
+{
+    public int Discovered { get; set; }
+    public int Recoverable { get; set; }
+    public int Skipped { get; set; }
+    public int Conflicted { get; set; }
+    public int OrdersDiscovered { get; set; }
+    public List<string> Sources { get; set; } = [];
+}
+
+public sealed class RecoveryResult
+{
+    public int Recovered { get; set; }
+    public int Skipped { get; set; }
+    public int Conflicted { get; set; }
 }
