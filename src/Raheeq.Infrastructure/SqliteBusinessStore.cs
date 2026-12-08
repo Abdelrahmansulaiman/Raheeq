@@ -21,8 +21,8 @@ public sealed class SqliteBusinessStore(DbContextOptions<RaheeqDbContext> option
         await db.SaveChangesAsync(ct);
     }
     public async Task AddExpenseAsync(Expense expense, CancellationToken ct = default) { await using var db = new RaheeqDbContext(options); db.Expenses.Add(expense); await db.SaveChangesAsync(ct); }
-    public async Task SaveProductAsync(Product product, CancellationToken ct = default) { await using var db = new RaheeqDbContext(options); db.Products.Update(product); await db.SaveChangesAsync(ct); }
-    public async Task SaveSettingsAsync(BusinessSettings settings, CancellationToken ct = default) { await using var db = new RaheeqDbContext(options); db.Settings.Update(settings); await db.SaveChangesAsync(ct); }
+    public async Task SaveProductAsync(Product product, CancellationToken ct = default) { await using var db = new RaheeqDbContext(options); product.Version++; product.UpdatedAt = DateTimeOffset.UtcNow; db.Products.Update(product); await db.SaveChangesAsync(ct); }
+    public async Task SaveSettingsAsync(BusinessSettings settings, CancellationToken ct = default) { await using var db = new RaheeqDbContext(options); settings.Version++; settings.UpdatedAt = DateTimeOffset.UtcNow; db.Settings.Update(settings); await db.SaveChangesAsync(ct); }
     public Task<string> BackupAsync(CancellationToken ct = default) => DatabaseBootstrap.BackupAsync();
     public async Task AddPurchaseAsync(Purchase purchase, CancellationToken ct = default)
     {

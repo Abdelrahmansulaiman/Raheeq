@@ -3,7 +3,16 @@
 @inject OfflineOrderStore Store
 @inject IJSRuntime JS
 <PageTitle>المزامنة | رحيق</PageTitle>
-<div class="page-head"><div><h1>المزامنة</h1><p>حماية السجلات المحفوظة على الهاتف</p></div></div>
-<section class="order-card sync-card"><div class="sync-count"><strong>@pending</strong><span>سجل غير متزامن</span></div><p>صدّر نسخة من السجلات المعلقة لاستيرادها في تطبيق Windows. لا تحذف البيانات من الهاتف حتى تتلقى تأكيد الاستيراد.</p><button class="primary" @onclick="Export">تصدير السجلات المعلقة</button>@if(!string.IsNullOrWhiteSpace(message)){<p class="success">@message</p>}</section>
-<section class="notice"><b>ربط الديسكتوب</b><label>رابط الديسكتوب<input @bind="desktopUrl" placeholder="https://192.168.1.35:5187" dir="ltr" /></label><button class="primary" @onclick="CheckConnection">اختبار الاتصال</button><p>@connectionStatus</p></section>
-@code{int pending;string desktopUrl="https://192.168.1.35:5187";string connectionStatus="غير متصل";string? message;protected override async Task OnInitializedAsync()=>pending=await Store.PendingCountAsync();async Task CheckConnection(){connectionStatus="جاري الاتصال…";try{var ok=await JS.InvokeAsync<bool>("raheeqSyncHealth",desktopUrl);connectionStatus=ok?"متصل بالديسكتوب":"تعذر الاتصال";}catch(Exception ex){connectionStatus=$"تعذر الاتصال: {ex.Message}";}}async Task Export(){try{await Store.ExportPendingAsync();message="تم تجهيز ملف المزامنة ومشاركته أو تنزيله";}catch(Exception ex){message=$"فشل التصدير: {ex.Message}";}}}
+<div class="page-head"><div><h1>المزامنة</h1><p>مزامنة آمنة وتلقائية مع اللابتوب</p></div></div>
+<section class="order-card sync-card"><div class="sync-count"><strong>@pending</strong><span>سجل بانتظار المزامنة</span></div><p>حالة الاتصال: @connection</p><p>الجهاز المرتبط: @(status?.ServerName??"غير مرتبط")</p><p>آخر مزامنة ناجحة: @(status?.LastSuccess?.ToLocalTime().ToString("g")??"—")</p><p>تم الإرسال: @(status?.Sent??0) — تم الاستقبال: @(status?.Received??0)</p>@if(status?.Conflicts.Count>0){<p class="error">تعارضات تحتاج مراجعة: @status.Conflicts.Count</p>}@if(!string.IsNullOrWhiteSpace(status?.LastError)){<p class="error">@status.LastError</p>}<button class="primary" @onclick="SyncNow">مزامنة الآن</button><button @onclick="CheckConnection">إعادة الاتصال</button></section>
+<section class="notice"><b>ربط اللابتوب</b><label>عنوان الاتصال<input @bind="desktopUrl" placeholder="https://192.168.1.35:5187" dir="ltr" /></label><label>رمز الربط المؤقت<input @bind="pairingToken" dir="ltr" /></label><button class="primary" @onclick="Pair">ربط الجهاز</button><p>@message</p></section>
+<section class="notice"><b>نسخة طوارئ</b><p>التصدير اليدوي مخصص للنسخ الاحتياطي عند الحاجة، وليس للمزامنة اليومية.</p><button @onclick="Export">تصدير نسخة احتياطية</button></section>
+@code{
+ int pending; string desktopUrl=""; string pairingToken=""; string connection="غير متصل"; string? message; MobileSyncStatus? status;
+ protected override async Task OnInitializedAsync(){await Reload();}
+ async Task Reload(){pending=await Store.PendingCountAsync();status=await Store.GetSyncStatusAsync();if(!string.IsNullOrWhiteSpace(status?.Url))desktopUrl=status.Url;connection=status?.LastSuccess is null?"غير متصل":"متصل";}
+ async Task CheckConnection(){connection="جاري الاتصال…";connection=await JS.InvokeAsync<bool>("raheeqSyncHealth",desktopUrl)?"متصل":"تعذر الاتصال";}
+ async Task Pair(){try{status=await Store.PairAsync(desktopUrl,pairingToken);message="تم ربط اللابتوب وحفظ بيانات الاتصال";await SyncNow();}catch(Exception ex){message=$"فشل الربط: {ex.Message}";}}
+ async Task SyncNow(){try{connection="جاري المزامنة…";status=await Store.SyncNowAsync();await Reload();connection="متصل — اكتملت المزامنة";message="تم حفظ التغييرات على الجهازين";}catch(Exception ex){connection="تعذر الاتصال";message=$"فشلت المزامنة: {ex.Message}";await Reload();}}
+ async Task Export(){await Store.ExportPendingAsync();message="تم تجهيز نسخة الطوارئ";}
+}

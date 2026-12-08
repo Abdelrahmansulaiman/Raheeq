@@ -18,7 +18,29 @@ public static class DatabaseBootstrap
         await using var db = new RaheeqDbContext(CreateOptions());
         await db.Database.EnsureCreatedAsync();
         await EnsureOrderColumnsAsync(db);
+        await EnsureSynchronizationColumnsAsync(db);
         await EnsureDailyBackupAsync();
+    }
+
+    private static async Task EnsureSynchronizationColumnsAsync(RaheeqDbContext db)
+    {
+        var additions = new (string Table, string Column, string Definition)[]
+        {
+            ("Products", "Version", "INTEGER NOT NULL DEFAULT 1"),
+            ("Products", "UpdatedAt", "TEXT NOT NULL DEFAULT '2000-01-01T00:00:00+00:00'"),
+            ("Products", "IsDeleted", "INTEGER NOT NULL DEFAULT 0"),
+            ("Settings", "Version", "INTEGER NOT NULL DEFAULT 1"),
+            ("Settings", "UpdatedAt", "TEXT NOT NULL DEFAULT '2000-01-01T00:00:00+00:00'")
+        };
+        await db.Database.OpenConnectionAsync();
+        foreach (var item in additions)
+        {
+            await using var alter = db.Database.GetDbConnection().CreateCommand();
+            alter.CommandText = $"ALTER TABLE {item.Table} ADD COLUMN {item.Column} {item.Definition}";
+            try { await alter.ExecuteNonQueryAsync(); }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 1 && ex.Message.Contains("duplicate column", StringComparison.OrdinalIgnoreCase)) { }
+        }
+        await db.Database.CloseConnectionAsync();
     }
 
     private static async Task EnsureDailyBackupAsync()

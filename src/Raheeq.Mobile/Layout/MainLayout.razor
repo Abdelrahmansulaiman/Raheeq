@@ -1,3 +1,9 @@
 @inherits LayoutComponentBase
+@inject Raheeq.Mobile.Services.OfflineOrderStore OfflineStore
 <main dir="rtl">@Body</main>
 <NavMenu />
+
+@code {
+ private bool started;
+ protected override async Task OnAfterRenderAsync(bool firstRender){if(firstRender&&!started){started=true;await OfflineStore.StartAutomaticSyncAsync();}}
+}

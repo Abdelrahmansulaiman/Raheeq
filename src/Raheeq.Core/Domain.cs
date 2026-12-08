@@ -14,6 +14,9 @@ public sealed class Product
     public decimal WholesalePricePerKg { get; set; }
     public decimal InventoryKg { get; set; }
     public bool IsActive { get; set; } = true;
+    public long Version { get; set; } = 1;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public bool IsDeleted { get; set; }
 }
 
 public enum InventoryMovementType { Opening, Purchase, Reserve, ReleaseReservation, Sale, Gift, Return, Adjustment }
@@ -82,6 +85,8 @@ public sealed class BusinessSettings
     public decimal DefaultAcquisitionCost { get; set; } = 20m;
     public decimal DailyAdvertisingBudget { get; set; } = 50m;
     public decimal PackagingCost { get; set; }
+    public long Version { get; set; } = 1;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public sealed class OrderLine
@@ -108,17 +113,16 @@ public sealed class GiftLine
 public sealed class Order
 {
     public Guid Id { get; init; } = Guid.NewGuid();
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public string OrderNumber { get; set; } = $"RH-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
     public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public DateTimeOffset? DeliveryDate { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public DateTimeOffset? PaymentDate { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
+    public DateTimeOffset? DeliveryDate { get; set; }
+    public DateTimeOffset? PaymentDate { get; set; }
     public string? CustomerName { get; set; }
     public string? Phone { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string? Address { get; set; }
+    public string? Address { get; set; }
     public string? Region { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string? AdvertisingSource { get; set; }
+    public string? AdvertisingSource { get; set; }
     public SaleType SaleType { get; set; }
     public OrderStatus Status { get; set; } = OrderStatus.New;
     public PaymentStatus PaymentStatus { get; set; } = PaymentStatus.Unpaid;
@@ -127,7 +131,7 @@ public sealed class Order
     public decimal Discount { get; set; }
     public decimal ActualDeliveryCost { get; set; }
     public decimal DeliveryChargedToCustomer { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public DeliveryPaymentResponsibility DeliveryResponsibility { get; set; } = DeliveryPaymentResponsibility.Customer;
+    public DeliveryPaymentResponsibility DeliveryResponsibility { get; set; } = DeliveryPaymentResponsibility.Customer;
     public decimal OtherDirectExpenses { get; set; }
     public decimal AmountCollected { get; set; }
     public string? Notes { get; set; }
@@ -137,6 +141,32 @@ public sealed class Order
 
 public sealed record SyncBatch(IReadOnlyList<Order> Orders, IReadOnlyList<Expense> Expenses, IReadOnlyList<Purchase> Purchases);
 public sealed record SyncResult(IReadOnlyList<Guid> Acknowledged, IReadOnlyList<Guid> Conflicts);
+
+public sealed record SyncPayload(
+    IReadOnlyList<Order> Orders,
+    IReadOnlyList<Expense> Expenses,
+    IReadOnlyList<Purchase> Purchases,
+    IReadOnlyList<Product> Products,
+    BusinessSettings? Settings,
+    string? Cursor = null);
+
+public sealed record SyncPushRequest(int Protocol, string DeviceId, string RequestId, SyncPayload Payload);
+public sealed record SyncPushResponse(IReadOnlyList<Guid> Acknowledged, IReadOnlyList<Guid> Conflicts, string Cursor);
+public sealed record SyncPullRequest(int Protocol, string DeviceId, string RequestId, string? Cursor);
+public sealed record SyncPullResponse(SyncPayload Payload, string Cursor);
+public sealed record PairRequest(int Protocol, string DeviceId, string DeviceName, string Token);
+public sealed record PairResponse(string DeviceId, string AccessToken, string ServerName, int Protocol);
+public sealed record MobileConnectionSetup(string Address, string Token, DateTimeOffset ExpiresAt, string RootCertificatePath, string RootThumbprint, string QrDataUri);
+
+public interface IMobileConnectionService
+{
+    string? Address { get; }
+    string? RootCertificatePath { get; }
+    string? RootThumbprint { get; }
+    IReadOnlyList<string> PairedDevices { get; }
+    MobileConnectionSetup CreatePairingSetup();
+    void Revoke(string deviceId);
+}
 
 public sealed record OrderFinancials(
     decimal ProductRevenue,

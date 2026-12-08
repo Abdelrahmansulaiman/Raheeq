@@ -15,6 +15,10 @@ public sealed class OfflineOrderStore(IJSRuntime js)
     public ValueTask SavePurchaseAsync(Purchase purchase) => js.InvokeVoidAsync("raheeqDb.put", "purchases", purchase);
     public async ValueTask<List<Purchase>> GetPurchasesAsync() => await js.InvokeAsync<List<Purchase>>("raheeqDb.getAll", "purchases") ?? [];
     public ValueTask ExportPendingAsync() => js.InvokeVoidAsync("raheeqDb.exportPending");
+    public ValueTask<MobileSyncStatus?> PairAsync(string url, string token) => js.InvokeAsync<MobileSyncStatus?>("raheeqDb.pair", url, token);
+    public ValueTask<MobileSyncStatus?> SyncNowAsync() => js.InvokeAsync<MobileSyncStatus?>("raheeqDb.syncNow");
+    public ValueTask<MobileSyncStatus?> GetSyncStatusAsync() => js.InvokeAsync<MobileSyncStatus?>("raheeqDb.config");
+    public ValueTask StartAutomaticSyncAsync() => js.InvokeVoidAsync("raheeqDb.startAutoSync");
 }
 
 public sealed class MobileBusinessSettings
@@ -31,4 +35,17 @@ public sealed class MobileBusinessSettings
     public decimal DailyAdvertisingBudget { get; set; } = 50m;
     public decimal MonthlyProfitTarget { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
+    public long Version { get; set; } = 1;
+}
+
+public sealed class MobileSyncStatus
+{
+    public string? Url { get; set; }
+    public string? ServerName { get; set; }
+    public DateTimeOffset? LastSuccess { get; set; }
+    public string? LastError { get; set; }
+    public int Sent { get; set; }
+    public int Received { get; set; }
+    public List<Guid> Conflicts { get; set; } = [];
+    public string? AccessToken { get; set; }
 }

@@ -12,4 +12,4 @@
  <div class="field-row"><label>توصيل الداخل<InputNumber @bind-Value="settings.InsideDelivery" /></label><label>الهدف الشهري<InputNumber @bind-Value="settings.MonthlyProfitTarget" /></label></div>
  <button class="primary" type="submit">حفظ الإعدادات</button>@if(saved){<p class="success">تم حفظ الإعدادات وتطبيقها على الطلبات الجديدة</p>}
 </EditForm>
-@code{MobileBusinessSettings settings=new();bool saved;protected override async Task OnInitializedAsync()=>settings=await Store.GetSettingsAsync()??new();async Task Save(){settings.UpdatedAt=DateTimeOffset.Now;await Store.SaveSettingsAsync(settings);saved=true;}}
+@code{MobileBusinessSettings settings=new();bool saved;protected override async Task OnInitializedAsync()=>settings=await Store.GetSettingsAsync()??new();async Task Save(){settings.UpdatedAt=DateTimeOffset.UtcNow;settings.Version++;await Store.SaveSettingsAsync(settings);saved=true;}}
