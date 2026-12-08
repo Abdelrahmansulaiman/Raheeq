@@ -14,6 +14,6 @@ public partial class App : Application
 #if DEBUG
   services.AddBlazorWebViewDeveloperTools();
 #endif
-  syncServer=new SyncServerHost(options); await syncServer.StartAsync(); Exit += async (_,_) => { if(syncServer is not null) await syncServer.DisposeAsync(); }; new MainWindow(services.BuildServiceProvider()).Show();
+  syncServer=new SyncServerHost(options); await syncServer.StartAsync(); services.AddSingleton(syncServer); Exit += async (_,_) => { if(syncServer is not null) await syncServer.DisposeAsync(); }; new MainWindow(services.BuildServiceProvider()).Show();
  }
 }
