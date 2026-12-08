@@ -1,8 +1,9 @@
 @page "/sync"
 @using Raheeq.Mobile.Services
 @inject OfflineOrderStore Store
+@inject IJSRuntime JS
 <PageTitle>المزامنة | رحيق</PageTitle>
 <div class="page-head"><div><h1>المزامنة</h1><p>حماية السجلات المحفوظة على الهاتف</p></div></div>
 <section class="order-card sync-card"><div class="sync-count"><strong>@pending</strong><span>سجل غير متزامن</span></div><p>صدّر نسخة من السجلات المعلقة لاستيرادها في تطبيق Windows. لا تحذف البيانات من الهاتف حتى تتلقى تأكيد الاستيراد.</p><button class="primary" @onclick="Export">تصدير السجلات المعلقة</button>@if(!string.IsNullOrWhiteSpace(message)){<p class="success">@message</p>}</section>
-<section class="notice"><b>المزامنة عبر Wi‑Fi</b><p>شغّل نقطة المزامنة المؤقتة من تطبيق Windows ثم افتح رابط الاقتران على نفس الشبكة. يلزم HTTPS موثوق على iPhone.</p></section>
-@code{int pending;string? message;protected override async Task OnInitializedAsync()=>pending=await Store.PendingCountAsync();async Task Export(){try{await Store.ExportPendingAsync();message="تم تجهيز ملف المزامنة ومشاركته أو تنزيله";}catch(Exception ex){message=$"فشل التصدير: {ex.Message}";}}}
+<section class="notice"><b>ربط الديسكتوب</b><label>رابط الديسكتوب<input @bind="desktopUrl" placeholder="https://192.168.1.35:5187" dir="ltr" /></label><button class="primary" @onclick="CheckConnection">اختبار الاتصال</button><p>@connectionStatus</p></section>
+@code{int pending;string desktopUrl="https://192.168.1.35:5187";string connectionStatus="غير متصل";string? message;protected override async Task OnInitializedAsync()=>pending=await Store.PendingCountAsync();async Task CheckConnection(){connectionStatus="جاري الاتصال…";try{var ok=await JS.InvokeAsync<bool>("raheeqSyncHealth",desktopUrl);connectionStatus=ok?"متصل بالديسكتوب":"تعذر الاتصال";}catch(Exception ex){connectionStatus=$"تعذر الاتصال: {ex.Message}";}}async Task Export(){try{await Store.ExportPendingAsync();message="تم تجهيز ملف المزامنة ومشاركته أو تنزيله";}catch(Exception ex){message=$"فشل التصدير: {ex.Message}";}}}

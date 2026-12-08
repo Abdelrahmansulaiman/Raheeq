@@ -1,4 +1,4 @@
-(() => {
+window.raheeqSyncHealth=async url=>{try{const r=await fetch(url.replace(/\\/$/,'')+'/api/sync/health',{mode:'cors'});return r.ok;}catch(_){return false;}};(() => {
  const arabic='٠١٢٣٤٥٦٧٨٩', persian='۰۱۲۳۴۵۶۷۸۹';
  const normalize=v=>String(v??'').replace(/[٠-٩]/g,c=>String(arabic.indexOf(c))).replace(/[۰-۹]/g,c=>String(persian.indexOf(c))).replace(/[٫,]/g,'.').replace(/[٬]/g,'');
  const apply=()=>document.querySelectorAll('input[type="number"],input[type="tel"]').forEach(i=>{i.inputMode=i.type==='tel'?'tel':(i.step==='1'?'numeric':'decimal');i.lang='en-US';i.dir='ltr';if(!i.dataset.raheeqNumeric){i.dataset.raheeqNumeric='1';i.addEventListener('input',()=>{const x=normalize(i.value);if(x!==i.value){i.value=x;i.dispatchEvent(new Event('input',{bubbles:true}));}})}});
