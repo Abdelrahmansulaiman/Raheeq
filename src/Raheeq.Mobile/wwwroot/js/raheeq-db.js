@@ -42,39 +42,44 @@ window.raheeqDb = (() => {
     const make = (id, name, retail, wholesale) => ({ id, name, acquisitionCostPerKg: s.acquisitionCostPerKg, retailPricePerKg: retail, wholesalePricePerKg: wholesale, inventoryKg: 0, isActive: true, version: s.version || 1, updatedAt: s.updatedAt, isDeleted: false });
     return [make('00000000-0000-0000-0000-000000000001', 'عسل جبلي', s.mountainRetailPrice, s.mountainWholesalePrice), make('00000000-0000-0000-0000-000000000002', 'عسل زهور', s.wildflowerRetailPrice, s.wildflowerWholesalePrice)];
   };
-  const pendingPayload = async () => ({ orders: (await getAll('orders')).filter(x => !x.synced), expenses: (await getAll('expenses')).filter(x => !x.synced), purchases: (await getAll('purchases')).filter(x => !x.synced), products: await productsPayload(), settings: await settingsPayload(), cursor: null });
+  const pendingPayload = async () => ({ orders: (await getAll('orders')).filter(x => !x.synced || x.syncProtocol !== 2), expenses: (await getAll('expenses')).filter(x => !x.synced || x.syncProtocol !== 2), purchases: (await getAll('purchases')).filter(x => !x.synced || x.syncProtocol !== 2), products: await productsPayload(), settings: await settingsPayload(), cursor: null });
   const markAcknowledged = async ids => {
     const acknowledged = new Set(ids.map(x => String(x).toLowerCase()));
-    for (const store of ['orders', 'expenses', 'purchases']) for (const row of await getAll(store)) if (acknowledged.has(String(row.id).toLowerCase())) await putInternal(store, row, false);
+    for (const store of ['orders', 'expenses', 'purchases']) for (const row of await getAll(store)) if (acknowledged.has(String(row.id).toLowerCase())) await putInternal(store, { ...row, syncProtocol: 2, serverAcknowledgedAt: new Date().toISOString() }, false);
   };
   const applyPull = async payload => {
+    const conflicts = [];
     for (const store of ['orders', 'expenses', 'purchases']) for (const incoming of payload[store] || []) {
       const current = await get(store, incoming.id);
       // Incident safety rule: remote absence is never deletion and a remote row never
       // replaces an existing mobile row automatically. Existing differences are conflicts.
-      if (!current) await putInternal(store, incoming, false);
+      if (!current) await putInternal(store, { ...incoming, syncProtocol: 2, serverAcknowledgedAt: new Date().toISOString() }, false);
+      else if (JSON.stringify(current) !== JSON.stringify(incoming) && (current.version || 0) <= (incoming.version || 0)) conflicts.push(incoming.id);
     }
     const bs = payload.settings, products = payload.products || [], mobile = await get('settings', 'business');
     if (bs && (!mobile || (bs.version || 0) > (mobile.version || 0))) {
       const mountain = products.find(x => x.id?.endsWith('1')), flower = products.find(x => x.id?.endsWith('2'));
       await putInternal('settings', { ...(mobile || {}), id: 'business', acquisitionCostPerKg: bs.defaultAcquisitionCost, dailyAdvertisingBudget: bs.dailyAdvertisingBudget, mountainRetailPrice: mountain?.retailPricePerKg ?? mobile?.mountainRetailPrice, mountainWholesalePrice: mountain?.wholesalePricePerKg ?? mobile?.mountainWholesalePrice, wildflowerRetailPrice: flower?.retailPricePerKg ?? mobile?.wildflowerRetailPrice, wildflowerWholesalePrice: flower?.wholesalePricePerKg ?? mobile?.wildflowerWholesalePrice, version: bs.version, updatedAt: bs.updatedAt }, false);
     }
+    return conflicts;
   };
   const syncNow = async () => {
     const c = await config(); if (!c?.accessToken) throw new Error('NOT_PAIRED');
     try {
+      await ensureInitialSyncBackup(c);
       const push = await fetch(c.url + '/api/sync/push', { method: 'POST', headers: headers(c), body: JSON.stringify({ protocol: 2, deviceId: c.deviceId, requestId: uuid(), payload: await pendingPayload() }) });
       if (!push.ok) throw new Error('PUSH_' + push.status); const pushed = await push.json(); await markAcknowledged(pushed.acknowledged || []);
       const pull = await fetch(c.url + '/api/sync/pull', { method: 'POST', headers: headers(c), body: JSON.stringify({ protocol: 2, deviceId: c.deviceId, requestId: uuid(), cursor: c.cursor || null }) });
-      if (!pull.ok) throw new Error('PULL_' + pull.status); const pulled = await pull.json(); await applyPull(pulled.payload);
-      Object.assign(c, { cursor: pulled.cursor, lastSuccess: new Date().toISOString(), lastError: null, sent: (pushed.acknowledged || []).length, received: ['orders', 'expenses', 'purchases', 'products'].reduce((n, s) => n + (pulled.payload[s]?.length || 0), 0), conflicts: pushed.conflicts || [] });
+      if (!pull.ok) throw new Error('PULL_' + pull.status); const pulled = await pull.json(); const pullConflicts = await applyPull(pulled.payload);
+      const ack = await fetch(c.url + '/api/sync/ack', { method: 'POST', headers: headers(c), body: JSON.stringify({ protocol: 2, deviceId: c.deviceId, requestId: uuid(), cursor: pulled.cursor }) });
+      if (!ack.ok) throw new Error('ACK_' + ack.status);
+      Object.assign(c, { cursor: pulled.cursor, lastSuccess: new Date().toISOString(), lastError: null, sent: (pushed.acknowledged || []).length, received: ['orders', 'expenses', 'purchases', 'products'].reduce((n, s) => n + (pulled.payload[s]?.length || 0), 0), conflicts: [...new Set([...(pushed.conflicts || []), ...pullConflicts])] });
       await saveConfig(c); dispatchEvent(new CustomEvent('raheeq-synced')); return c;
     } catch (error) { c.lastError = String(error.message || error); await saveConfig(c); throw error; }
   };
   const pendingCount = async () => { let count = 0; for (const name of ['orders', 'expenses', 'purchases', 'settings']) count += (await getAll(name)).filter(x => !x.synced).length; return count; };
   const exportPending = async () => { const blob = new Blob([JSON.stringify(await pendingPayload(), null, 2)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `raheeq-pending-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
-  // Automatic network synchronization is intentionally held during the recovery incident.
-  const startAutoSync = () => {};
+  let timer; const startAutoSync = () => { const run = () => syncNow().catch(() => {}); addEventListener('online', run); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run(); }); addEventListener('raheeq-local-change', run); clearInterval(timer); timer = setInterval(run, 60000); setTimeout(run, 1500); };
 
   let recoveryPlan = null;
   const readDatabase = (name, version) => new Promise(resolve => {
@@ -140,6 +145,13 @@ window.raheeqDb = (() => {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => { const db = request.result, tx = db.transaction('backups', 'readwrite'); tx.objectStore('backups').put({ id: crypto.randomUUID(), createdAt: plan.createdAt, snapshot: plan }); tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error); };
   });
+  const ensureInitialSyncBackup = async c => {
+    if (c.initialBackupAt) return;
+    const snapshot = { orders: await getAll('orders'), expenses: await getAll('expenses'), purchases: await getAll('purchases'), settings: await getAll('settings'), products: await getAll('products'), sync: await getAll('sync') };
+    const plan = { kind: 'pre-first-sync', createdAt: new Date().toISOString(), snapshot };
+    await backupRecoveryPlan(plan);
+    c.initialBackupAt = plan.createdAt; await saveConfig(c);
+  };
   const commitRecovery = async () => {
     if (!recoveryPlan) throw new Error('RECOVERY_PREVIEW_REQUIRED');
     await backupRecoveryPlan(recoveryPlan);

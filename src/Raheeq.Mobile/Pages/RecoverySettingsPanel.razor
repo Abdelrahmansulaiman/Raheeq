@@ -1,0 +1,18 @@
+@using Raheeq.Mobile.Services
+@inject OfflineOrderStore Store
+@inject NavigationManager Nav
+<section class="notice">
+ <h2>استرداد البيانات والنسخ الاحتياطي</h2>
+ <p>يفحص قواعد IndexedDB والمتاجر القديمة دون تعديل. لا يُستبدل أي سجل موجود.</p>
+ <button class="primary" @onclick="PreviewStorage">معاينة البيانات القديمة</button>
+ <label>معاينة نسخة JSON سابقة<InputFile OnChange="PreviewFile" accept=".json,application/json" /></label>
+ @if(preview is not null){<p>المكتشف: @preview.Discovered — الطلبات: @preview.OrdersDiscovered — قابل للاسترداد: @preview.Recoverable — موجود: @preview.Skipped — تعارض: @preview.Conflicted</p><button @onclick="Backup">تنزيل نسخة احتياطية</button><button class="primary" disabled="@(preview.Recoverable==0)" @onclick="Commit">استرداد السجلات المفقودة فقط</button>}
+ @if(!string.IsNullOrWhiteSpace(message)){<p>@message</p>}
+</section>
+@code {
+ RecoveryPreview? preview; string? message;
+ async Task PreviewStorage(){try{message="جاري الفحص دون كتابة…";preview=await Store.PreviewRecoveryAsync();message="اكتملت المعاينة دون تعديل البيانات.";}catch(Exception ex){message=$"تعذرت المعاينة: {ex.Message}";}}
+ async Task PreviewFile(InputFileChangeEventArgs e){try{await using var stream=e.File.OpenReadStream(10*1024*1024);using var reader=new StreamReader(stream);preview=await Store.StageRecoveryJsonAsync(await reader.ReadToEndAsync(),e.File.Name);message="اكتملت معاينة الملف دون تعديل البيانات.";}catch(Exception ex){message=$"تعذرت قراءة النسخة: {ex.Message}";}}
+ async Task Backup(){await Store.ExportRecoveryBackupAsync();message="تم تجهيز نسخة احتياطية.";}
+ async Task Commit(){var result=await Store.CommitRecoveryAsync();message=$"تم استرداد {result.Recovered}، تخطي {result.Skipped}، تعارض {result.Conflicted}.";preview=null;}
+}

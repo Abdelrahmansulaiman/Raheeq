@@ -29,7 +29,8 @@ public static class CertificateProvisioner
             rootRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
             rootRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
             rootRequest.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(rootRequest.PublicKey, false));
-            root = rootRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(730));
+            using var createdRoot = rootRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(730));
+            root = X509CertificateLoader.LoadPkcs12(createdRoot.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.PersistKeySet);
             my.Add(root);
             using var trusted = new X509Store(StoreName.Root, StoreLocation.CurrentUser); trusted.Open(OpenFlags.ReadWrite); trusted.Add(X509CertificateLoader.LoadCertificate(root.Export(X509ContentType.Cert)));
         }
@@ -48,7 +49,8 @@ public static class CertificateProvisioner
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], true));
         var serial = RandomNumberGenerator.GetBytes(16);
         using var issued = request.Create(root, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(397), serial);
-        var server = issued.CopyWithPrivateKey(serverKey);
+        using var createdServer = issued.CopyWithPrivateKey(serverKey);
+        var server = X509CertificateLoader.LoadPkcs12(createdServer.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.PersistKeySet);
         server.FriendlyName = $"Raheeq Sync {ip}"; my.Add(server);
         File.WriteAllBytes(rootPath, root.Export(X509ContentType.Cert));
         return new(server, rootPath, root.Thumbprint, ip);

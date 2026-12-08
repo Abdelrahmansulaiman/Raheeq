@@ -7,14 +7,15 @@ namespace Raheeq.Desktop;
 public sealed class PairingService
 {
     private readonly object gate = new();
-    private readonly string path = Path.Combine(Raheeq.Infrastructure.DatabaseBootstrap.DataRoot, "Sync", "devices.json");
+    private readonly string path;
     private Dictionary<string, PairedDevice> devices;
     private readonly Dictionary<string, DateTimeOffset> replay = new(StringComparer.Ordinal);
     private string? pairingTokenHash;
     private DateTimeOffset pairingExpires;
 
-    public PairingService()
+    public PairingService(string? storagePath = null)
     {
+        path = storagePath ?? Path.Combine(Raheeq.Infrastructure.DatabaseBootstrap.DataRoot, "Sync", "devices.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         devices = File.Exists(path) ? JsonSerializer.Deserialize<Dictionary<string, PairedDevice>>(File.ReadAllText(path)) ?? [] : [];
     }

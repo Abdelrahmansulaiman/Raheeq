@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Raheeq.Core\Raheeq.Core.csproj" />
     <ProjectReference Include="..\..\src\Raheeq.Infrastructure\Raheeq.Infrastructure.csproj" />
+    <Compile Include="..\..\src\Raheeq.Desktop\PairingService.cs" Link="PairingService.cs" />
   </ItemGroup>
 
 </Project>
