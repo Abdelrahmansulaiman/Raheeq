@@ -8,7 +8,7 @@
 {
     <section class="panel notice" dir="rtl">
         <h3>المزامنة السحابية عبر Firebase</h3>
-        <p>مزامنة الطلبات مع حساب رحيق الخاص أثناء فتح التطبيق. البيانات المحلية تبقى على الجهاز.</p>
+        <p>الطلبات بتنرفع تلقائي بعد الحفظ، والطلبات من السحابة بتظهر تلقائي أثناء فتح التطبيق واتصاله بالإنترنت.</p>
         @if (remote is null)
         {
             @if (DefaultProject is null)
@@ -26,7 +26,7 @@
             @if (!syncStarted)
             {
                 <p>@(MobileOrderSource ? "أول رفع للطلبات القديمة من هذا الآيفون فقط." : "طلبات ويندوز الموجودة قبل أول تشغيل تبقى محلية ولا تُرفع.")</p>
-                <button disabled="@busy" @onclick="StartSync">@(MobileOrderSource ? "ابدأ رفع طلبات الآيفون" : "ابدأ استقبال طلبات الآيفون")</button>
+                <button disabled="@busy" @onclick="StartSync">@(MobileOrderSource ? "فعّل المزامنة التلقائية" : "ابدأ استقبال طلبات الآيفون")</button>
             }
             else
             {
@@ -50,7 +50,7 @@
     [Parameter] public EventCallback Changed { get; set; }
     private string project = "", apiKey = "", email = "", password = "";
     private string status = "غير مربوط. لن ترسل النسخة الحالية بيانات للسحابة بدون تسجيل الدخول.";
-    private bool busy, remember, initialized, syncStarted;
+    private bool busy, remember, initialized, syncStarted, syncQueued;
     private DateTimeOffset? last;
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(30) };
     private readonly CancellationTokenSource lifetime = new();
@@ -81,8 +81,9 @@
                 project = configuration.ProjectId;
                 apiKey = configuration.WebApiKey;
                 remember = true;
-                syncStarted = saved.SyncStarted;
-                status = "تم تسجيل الدخول. ابدأ المزامنة عندما تكون جاهزًا.";
+                syncStarted = saved.SyncStarted || await storage.InvokeAsync<bool>("wasStarted", lifetime.Token, configuration.ProjectId, saved.Session.UserId);
+                if (saved.SyncStarted) await storage.InvokeAsync<bool>("rememberStart", lifetime.Token, configuration.ProjectId, saved.Session.UserId);
+                status = syncStarted ? "المزامنة التلقائية مفعّلة." : "تم تسجيل الدخول. فعّل المزامنة لأول مرة فقط.";
                 remote = FirebaseSparkStore.Resume(http, configuration, saved.Session);
                 await Run();
             }
@@ -114,7 +115,8 @@
             }
             configuration = requested;
             remote = session;
-            status = "تم تسجيل الدخول. لم يتم إرسال أي طلب بعد.";
+            syncStarted = await storage.InvokeAsync<bool>("wasStarted", lifetime.Token, requested.ProjectId, session.Session.UserId);
+            status = syncStarted ? "المزامنة التلقائية مفعّلة." : "تم تسجيل الدخول. فعّل المزامنة لأول مرة فقط.";
             await PersistIfChanged();
         }
         catch (FirebaseRequestException ex) when (phase == "تسجيل الدخول" && ex.Code is "INVALID_LOGIN_CREDENTIALS" or "INVALID_PASSWORD" or "EMAIL_NOT_FOUND" or "INVALID_EMAIL")
@@ -128,6 +130,7 @@
         catch (Exception ex) when (!lifetime.IsCancellationRequested)
         { status = $"تعذّرت خطوة {phase} ({ex.GetType().Name}). لم تُرفع أي طلبات."; }
         finally { password = ""; busy = false; }
+        if (syncStarted) await Run();
     }
     private async Task ExportIPhoneOrders()
     {
@@ -142,8 +145,16 @@
     }
     private async Task StartSync()
     {
-        syncStarted = true;
-        await Run();
+        if (busy || storage is null || configuration is null || remote is null) return;
+        try
+        {
+            if (!await storage.InvokeAsync<bool>("rememberStart", lifetime.Token, configuration.ProjectId, remote.Session.UserId)) return;
+            syncStarted = true;
+            await PersistIfChanged();
+            await Run();
+        }
+        catch (Exception) when (!lifetime.IsCancellationRequested)
+        { status = "تعذّر حفظ التفعيل على هذا الجهاز. طلباتك المحلية باقية."; }
     }
     private async Task PersistIfChanged()
     {
@@ -155,7 +166,11 @@
     }
     private async Task Run()
     {
-        if (remote is null || busy || !syncStarted || lifetime.IsCancellationRequested) return;
+        if (remote is null || !syncStarted || lifetime.IsCancellationRequested) return;
+        if (busy) { syncQueued = true; return; }
+        if (storage is not null && !await storage.InvokeAsync<bool>("canSyncNow", lifetime.Token)) return;
+        if (remote is null || !syncStarted || lifetime.IsCancellationRequested) return;
+        if (busy) { syncQueued = true; return; }
         busy = true;
         try
         {
@@ -165,18 +180,28 @@
             status = result.Conflicts.Count > 0
                 ? $"رُفع {result.Uploaded}، ونزل {result.Downloaded}. يوجد {result.Conflicts.Count} تعارض محفوظ دون استبدال."
                 : $"تم الفحص: رُفع {result.Uploaded}، ونزل {result.Downloaded}.";
-            if (result.Downloaded > 0) await Changed.InvokeAsync();
+            if (result.Downloaded > 0)
+            {
+                if (MobileOrderSource && storage is not null)
+                    await storage.InvokeVoidAsync("notifyOrdersChanged", lifetime.Token);
+                await Changed.InvokeAsync();
+            }
         }
         catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
         { status = "تعذر الوصول لسجل Firebase. تحقق من تسجيل الدخول والصلاحيات؛ لم تُحذف البيانات المحلية."; }
         catch (Exception) when (!lifetime.IsCancellationRequested) { status = "لم تكتمل المزامنة. البيانات المحلية باقية؛ سنعيد المحاولة أثناء فتح التطبيق."; }
         finally { busy = false; }
+        if (syncQueued && !lifetime.IsCancellationRequested)
+        {
+            syncQueued = false;
+            await Run();
+        }
     }
     private async Task AutomaticAsync()
     {
         try
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(3));
+            using var timer = new PeriodicTimer(MobileOrderSource ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(3));
             while (await timer.WaitForNextTickAsync(lifetime.Token))
                 await InvokeAsync(async () => { await Run(); StateHasChanged(); });
         }
@@ -187,7 +212,7 @@
     {
         if (storage is null || busy) return;
         await storage.InvokeVoidAsync("save", lifetime.Token, (object?)null);
-        remote = null; persisted = null; last = null; syncStarted = false;
+        remote = null; persisted = null; last = null; syncStarted = syncQueued = false;
         status = "تم تسجيل الخروج. الطلبات المحلية وملفات النسخ الاحتياطية بقيت كما هي.";
     }
     public async ValueTask DisposeAsync()

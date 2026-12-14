@@ -10,16 +10,38 @@ export function pin(projectId, userId) {
   if (!old) localStorage.setItem(pinKey, value);
   return true;
 }
-let resume;
+const startKey = 'raheeq-firebase-autostart-v1';
+export function wasStarted(projectId, userId) { return localStorage.getItem(startKey) === JSON.stringify([projectId, userId]); }
+export function rememberStart(projectId, userId) {
+  if (!pin(projectId, userId)) return false;
+  localStorage.setItem(startKey, JSON.stringify([projectId, userId]));
+  return true;
+}
+export function canSyncNow() { return !document.hidden && navigator.onLine; }
+let resume, localChange, queued;
 export function observe(reference) {
   stop();
-  resume = () => { if (!document.hidden) reference.invokeMethodAsync('SyncWhenForeground').catch(() => {}); };
+  resume = () => { if (canSyncNow()) reference.invokeMethodAsync('SyncWhenForeground').catch(() => {}); };
+  localChange = event => {
+    if (event.detail !== 'orders') return;
+    clearTimeout(queued);
+    queued = setTimeout(resume, 500);
+  };
   window.addEventListener('online', resume);
   document.addEventListener('visibilitychange', resume);
+  window.addEventListener('raheeq-local-change', localChange);
 }
 export function stop() {
+  clearTimeout(queued);
   if (!resume) return;
   window.removeEventListener('online', resume);
   document.removeEventListener('visibilitychange', resume);
-  resume = null;
+  window.removeEventListener('raheeq-local-change', localChange);
+  resume = localChange = null;
+}
+export function notifyOrdersChanged() { window.dispatchEvent(new Event('raheeq-cloud-orders-changed')); }
+export function subscribeOrderUpdates(reference) {
+  const listener = () => reference.invokeMethodAsync('RefreshFromCloud').catch(() => {});
+  window.addEventListener('raheeq-cloud-orders-changed', listener);
+  return { stop: () => window.removeEventListener('raheeq-cloud-orders-changed', listener) };
 }

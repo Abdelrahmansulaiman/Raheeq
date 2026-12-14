@@ -165,7 +165,7 @@ window.raheeqDb = (() => {
     const result = { recovered: 0, skipped: 0, conflicted: 0 };
     for (const kind of ['orders', 'expenses', 'purchases']) for (const entry of recoveryPlan.found[kind]) {
       const current = await get(kind, entry.row.id);
-      if (!current) { await putInternal(kind, { ...entry.row, recoveredAt: new Date().toISOString(), recoverySource: entry.source, synced: false }, true); result.recovered++; }
+      if (!current) { await putInternal(kind, { ...entry.row, recoveredAt: new Date().toISOString(), recoverySource: entry.source, synced: false }, true); result.recovered++; if (kind === 'orders') dispatchEvent(new CustomEvent('raheeq-local-change', { detail: 'orders' })); }
       else if (JSON.stringify(current) === JSON.stringify(entry.row)) result.skipped++; else result.conflicted++;
     }
     recoveryPlan = null; return result;
@@ -216,5 +216,5 @@ window.raheeqDb = (() => {
       tx.onabort = () => { db.close(); reject(tx.error); };
     });
   };
-  return { exportCloudOrdersBackup, cloudBackup, cloudApply, cloudApplyPreferences, cloudBaseline, cloudSaveBaseline, put: (s, v) => putInternal(s, v, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), getAll, getSettings: () => get('settings', 'business'), putSettings: v => putInternal('settings', { ...v, id: 'business', updatedAt: new Date().toISOString() }, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), pendingCount, exportPending, pair, syncNow, config, startAutoSync, previewRecovery, stageRecoveryJson, commitRecovery, exportRecoveryBackup };
+  return { exportCloudOrdersBackup, cloudBackup, cloudApply, cloudApplyPreferences, cloudBaseline, cloudSaveBaseline, put: (s, v) => putInternal(s, v, true).then(x => { dispatchEvent(new CustomEvent('raheeq-local-change', { detail: s })); return x; }), getAll, getSettings: () => get('settings', 'business'), putSettings: v => putInternal('settings', { ...v, id: 'business', updatedAt: new Date().toISOString() }, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), pendingCount, exportPending, pair, syncNow, config, startAutoSync, previewRecovery, stageRecoveryJson, commitRecovery, exportRecoveryBackup };
 })();

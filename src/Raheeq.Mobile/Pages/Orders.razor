@@ -1,5 +1,8 @@
 @page "/orders"
+@using Microsoft.JSInterop
 @using Raheeq.Core
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 @using Raheeq.Mobile.Services
 @inject OfflineOrderStore Store
 @inject NavigationManager Nav
@@ -16,6 +19,23 @@
  decimal Stock(string name)=>purchases.Where(x=>!x.IsDeleted&&x.ProductName==name).Sum(x=>x.QuantityKg)-orders.SelectMany(x=>x.Lines).Where(x=>x.ProductName==name).Sum(x=>x.QuantityKg);
  IEnumerable<Order> FilteredOrders=>filter switch{"all"=>orders,"delivered"=>orders.Where(x=>x.Status==OrderStatus.Delivered),"returned"=>orders.Where(x=>x.Status==OrderStatus.Returned),_=>orders.Where(x=>x.Status is OrderStatus.Dispatched or OrderStatus.Preparing or OrderStatus.New)};
  protected override async Task OnInitializedAsync(){orders=await Store.GetAllAsync();purchases=await Store.GetPurchasesAsync();settings=await Store.GetSettingsAsync()??new();}
+ IJSObjectReference? syncModule, syncListener;
+ DotNetObjectReference<Orders>? renderer;
+ protected override async Task OnAfterRenderAsync(bool firstRender)
+ {
+     if (!firstRender) return;
+     syncModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Raheeq.Shared.UI/firebaseSession.js");
+     renderer = DotNetObjectReference.Create(this);
+     syncListener = await syncModule.InvokeAsync<IJSObjectReference>("subscribeOrderUpdates", renderer);
+     await RefreshFromCloud();
+ }
+ [JSInvokable] public Task RefreshFromCloud() => InvokeAsync(async () => { orders = await Store.GetAllAsync(); StateHasChanged(); });
+ public async ValueTask DisposeAsync()
+ {
+     if (syncListener is not null) { await syncListener.InvokeVoidAsync("stop"); await syncListener.DisposeAsync(); }
+     if (syncModule is not null) await syncModule.DisposeAsync();
+     renderer?.Dispose();
+ }
  async Task SaveStatus(Order o){o.Version++;await Store.SaveAsync(o);orders=await Store.GetAllAsync();}
  async Task SetDelivered(Order o){o.Status=OrderStatus.Delivered;await SaveStatus(o);filter="delivered";}
  async Task SetReturned(Order o){o.Status=OrderStatus.Returned;await SaveStatus(o);filter="returned";}

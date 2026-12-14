@@ -3,7 +3,7 @@
 @inject OfflineOrderStore Store
 <PageTitle>الإعدادات | رحيق</PageTitle>
 <div class="page-head"><div><h1>الإعدادات</h1><p>تُحفظ محليًا وتُستخدم أثناء العمل بدون إنترنت</p></div></div>
-<div class="notice" dir="rtl"><strong>إصدار التطبيق: v@AppVersion</strong><br/><small>إذا ظهر إصدار أقدم، أغلق التطبيق وافتحه مجددًا مع اتصال بالإنترنت لتحديث Service Worker.</small></div>
+<div class="notice" dir="rtl"><strong>إصدار التطبيق: @($"v{AppVersion}")</strong><br/><small>إذا ظهر إصدار أقدم، أغلق التطبيق وافتحه مجددًا مع اتصال بالإنترنت لتحديث Service Worker.</small></div>
 <EditForm Model="settings" OnValidSubmit="Save" class="order-card">
  <div class="field-row"><label>سعر جبلي قطاعي<InputNumber @bind-Value="settings.MountainRetailPrice" /></label><label>سعر جبلي جملة<InputNumber @bind-Value="settings.MountainWholesalePrice" /></label></div>
  <div class="field-row"><label>سعر زهور قطاعي<InputNumber @bind-Value="settings.WildflowerRetailPrice" /></label><label>سعر زهور جملة<InputNumber @bind-Value="settings.WildflowerWholesalePrice" /></label></div>
@@ -13,4 +13,4 @@
  <button class="primary" type="submit">حفظ الإعدادات</button>@if(saved){<p class="success">تم حفظ الإعدادات وتطبيقها على الطلبات الجديدة</p>}
 </EditForm>
 <RecoverySettingsPanel />
-@code{string AppVersion=>typeof(OfflineOrderStore).Assembly.GetName().Version?.ToString(3)??"2.2.1";MobileBusinessSettings settings=new();bool saved;protected override async Task OnInitializedAsync()=>settings=await Store.GetSettingsAsync()??new();async Task Save(){settings.UpdatedAt=DateTimeOffset.UtcNow;settings.Version++;await Store.SaveSettingsAsync(settings);saved=true;}}
+@code{string AppVersion=>typeof(OfflineOrderStore).Assembly.GetName().Version?.ToString(3)??"2.2.2";MobileBusinessSettings settings=new();bool saved;protected override async Task OnInitializedAsync()=>settings=await Store.GetSettingsAsync()??new();async Task Save(){settings.UpdatedAt=DateTimeOffset.UtcNow;settings.Version++;await Store.SaveSettingsAsync(settings);saved=true;}}
