@@ -6,7 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>رحيق</title>
     <meta name="theme-color" content="#b66b05" />
-    <base href="/" />
+    <!-- Match the deployed path before building so the offline manifest hashes the final HTML. -->
+    <base href="/Raheeq/" />
+    <script>if (location.pathname.split('/')[1] !== 'Raheeq') document.querySelector('base').href = '/';</script>
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
     <link rel="stylesheet" href="css/app.css" />
