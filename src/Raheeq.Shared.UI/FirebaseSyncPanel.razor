@@ -16,8 +16,8 @@
                 <label>معرّف مشروع Firebase<input dir="ltr" @bind="project" autocomplete="off" /></label>
                 <label>مفتاح Web API العام<input dir="ltr" @bind="apiKey" autocomplete="off" /></label>
             }
-            <label>البريد<input dir="ltr" type="email" @bind="email" autocomplete="username" /></label>
-            <label>كلمة المرور<input dir="ltr" type="password" @bind="password" autocomplete="current-password" /></label>
+            <label>البريد<input dir="ltr" type="email" @bind="email" @bind:event="oninput" autocomplete="username" /></label>
+            <label>كلمة المرور<input dir="ltr" type="password" @bind="password" @bind:event="oninput" autocomplete="current-password" /></label>
             <label><input type="checkbox" @bind="remember" /> إبقاء تسجيل الدخول على هذا الجهاز الخاص</label>
             <button disabled="@busy" @onclick="Connect">ربط سجل رحيق</button>
         }
@@ -93,14 +93,20 @@
     }
     private async Task Connect()
     {
-        if (storage is null || busy) return;
+        if (busy) return;
+        if (storage is null) { status = "لسّه صفحة المزامنة مش جاهزة. سكّر التطبيق وافتحه من نفس الأيقونة."; return; }
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        { status = "اكتب الإيميل وكلمة سر رحيق قبل الربط."; return; }
         busy = true;
+        var phase = "تسجيل الدخول";
         try
         {
             var requested = DefaultProject ?? new FirebaseSetup(project.Trim(), apiKey.Trim());
             var session = await FirebaseSparkStore.SignInAsync(http, requested, email.Trim(), password, lifetime.Token);
+            phase = "الوصول للطلبات";
             // Require actual permission to read the owner's ledger before pinning or activating the connection.
             await session.ReadAsync(lifetime.Token);
+            phase = "حفظ الربط على الآيفون";
             if (!await storage.InvokeAsync<bool>("pin", lifetime.Token, requested.ProjectId, session.Session.UserId))
             {
                 status = "هذا الجهاز مربوط بسجل Firebase آخر. لا يتم تغيير سجل الطلبات تلقائيًا.";
@@ -111,7 +117,16 @@
             status = "تم تسجيل الدخول. لم يتم إرسال أي طلب بعد.";
             await PersistIfChanged();
         }
-        catch (Exception) when (!lifetime.IsCancellationRequested) { status = "تعذّر الربط. تحقق من حساب رحيق وصلاحيات Firestore والإنترنت. لم تتغير الطلبات."; }
+        catch (FirebaseRequestException ex) when (phase == "تسجيل الدخول" && ex.Code is "INVALID_LOGIN_CREDENTIALS" or "INVALID_PASSWORD" or "EMAIL_NOT_FOUND" or "INVALID_EMAIL")
+        { status = "Firebase رفض الإيميل أو كلمة سر رحيق. لم تُرفع أي طلبات."; }
+        catch (FirebaseRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.TooManyRequests || ex.Code == "TOO_MANY_ATTEMPTS_TRY_LATER")
+        { status = "Firebase طلب الانتظار قبل محاولة دخول جديدة. لم تُرفع أي طلبات."; }
+        catch (FirebaseRequestException ex)
+        { status = $"Firebase رفض خطوة {phase} ({(int?)ex.StatusCode}{(ex.Code.Length > 0 ? " / " + ex.Code : "")}). لم تُرفع أي طلبات."; }
+        catch (HttpRequestException)
+        { status = $"تعذّر الاتصال بـ Firebase أثناء {phase}. لم تُرفع أي طلبات."; }
+        catch (Exception ex) when (!lifetime.IsCancellationRequested)
+        { status = $"تعذّرت خطوة {phase} ({ex.GetType().Name}). لم تُرفع أي طلبات."; }
         finally { password = ""; busy = false; }
     }
     private async Task ExportIPhoneOrders()

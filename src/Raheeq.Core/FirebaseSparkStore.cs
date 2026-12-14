@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -9,6 +9,11 @@ namespace Raheeq.Core;
 
 public sealed record FirebaseSetup(string ProjectId, string WebApiKey);
 public sealed record FirebaseSession(string UserId, string RefreshToken);
+public sealed class FirebaseRequestException(string code, HttpStatusCode status)
+    : HttpRequestException("Firebase request failed.", null, status)
+{
+    public string Code { get; } = code;
+}
 
 // Firebase REST deliberately uses a scoped Auth ID token, never a service account or admin key.
 public sealed class FirebaseSparkStore : ICloudRemoteStore
@@ -39,7 +44,8 @@ public sealed class FirebaseSparkStore : ICloudRemoteStore
     public static async Task<FirebaseSparkStore> SignInAsync(HttpClient http, FirebaseSetup setup, string email, string password, CancellationToken ct = default)
     {
         var store = new FirebaseSparkStore(http, setup, new FirebaseSession("pending", ""));
-        using var response = await http.PostAsJsonAsync($"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={setup.WebApiKey}", new { email, password, returnSecureToken = true }, ct);
+        using var body = JsonBody(new JsonObject { ["email"] = email, ["password"] = password, ["returnSecureToken"] = true });
+        using var response = await http.PostAsync($"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={setup.WebApiKey}", body, ct);
         using var doc = await Decode(response, ct);
         store.LoadToken(doc.RootElement, "localId", "idToken", "refreshToken", "expiresIn");
         return store;
@@ -68,13 +74,18 @@ public sealed class FirebaseSparkStore : ICloudRemoteStore
     public async Task<IReadOnlyList<CloudRemoteRow>> ReadAsync(CancellationToken ct)
     {
         var full = lastReadTime == default || DateTimeOffset.UtcNow - fullRefresh > TimeSpan.FromHours(6);
-        var query = new Dictionary<string, object> { ["from"] = new[] { new { collectionId = "raheeqRows" } } };
+        var query = new JsonObject { ["from"] = new JsonArray(new JsonObject { ["collectionId"] = "raheeqRows" }) };
         if (!full)
         {
             // Include overlap at the boundary for late server transforms; refresh all periodically.
-            query["where"] = new { fieldFilter = new { field = new { fieldPath = "modifiedAt" }, op = "GREATER_THAN_OR_EQUAL", value = new { timestampValue = lastReadTime.AddMinutes(-2).UtcDateTime.ToString("O") } } };
+            query["where"] = new JsonObject { ["fieldFilter"] = new JsonObject
+            {
+                ["field"] = new JsonObject { ["fieldPath"] = "modifiedAt" },
+                ["op"] = "GREATER_THAN_OR_EQUAL",
+                ["value"] = new JsonObject { ["timestampValue"] = lastReadTime.AddMinutes(-2).UtcDateTime.ToString("O") }
+            } };
         }
-        using var response = await SendAsync(HttpMethod.Post, $"{firestore}{database}/{ownerPath}:runQuery", JsonContent.Create(new { structuredQuery = query }), ct);
+        using var response = await SendAsync(HttpMethod.Post, $"{firestore}{database}/{ownerPath}:runQuery", JsonBody(new JsonObject { ["structuredQuery"] = query }), ct);
         using var page = await Decode(response, ct);
         Dictionary<string, CloudRemoteRow> read = [];
         DateTimeOffset readTime = default;
@@ -100,11 +111,17 @@ public sealed class FirebaseSparkStore : ICloudRemoteStore
     {
         CloudRowCodec.Parse(row.Key);
         if (Encoding.UTF8.GetByteCount(row.Json) > 750000) throw new InvalidDataException("حجم السجل أكبر من حد المزامنة.");
-        object condition = expectedUpdateTime is null ? new { exists = false } : new { updateTime = expectedUpdateTime };
-        using var body = JsonContent.Create(new { writes = new[] { new {
-            update = new { name = $"{database}/{ownerPath}/raheeqRows/{row.Key}", fields = new { json = new { stringValue = row.Json } } },
-            updateTransforms = new[] { new { fieldPath = "modifiedAt", setToServerValue = "REQUEST_TIME" } }, currentDocument = condition
-        } } });
+        var condition = expectedUpdateTime is null ? new JsonObject { ["exists"] = false } : new JsonObject { ["updateTime"] = expectedUpdateTime };
+        using var body = JsonBody(new JsonObject { ["writes"] = new JsonArray(new JsonObject
+        {
+            ["update"] = new JsonObject
+            {
+                ["name"] = $"{database}/{ownerPath}/raheeqRows/{row.Key}",
+                ["fields"] = new JsonObject { ["json"] = new JsonObject { ["stringValue"] = row.Json } }
+            },
+            ["updateTransforms"] = new JsonArray(new JsonObject { ["fieldPath"] = "modifiedAt", ["setToServerValue"] = "REQUEST_TIME" }),
+            ["currentDocument"] = condition
+        }) });
         using var res = await SendAsync(HttpMethod.Post, $"{firestore}{database}:commit", body, ct);
         if (res.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.PreconditionFailed or HttpStatusCode.NotFound) return false;
         if (res.StatusCode == HttpStatusCode.BadRequest)
@@ -116,10 +133,27 @@ public sealed class FirebaseSparkStore : ICloudRemoteStore
         snapshot[row.Key] = new(row, Required(receipt.RootElement.GetProperty("writeResults")[0], "updateTime"));
         return true;
     }
+    private static StringContent JsonBody(JsonObject value) => new(value.ToJsonString(), Encoding.UTF8, "application/json");
     private static string Required(JsonElement element, string key) => element.GetProperty(key).GetString() ?? throw new InvalidDataException("استجابة Firebase ناقصة.");
     private static async Task<JsonDocument> Decode(HttpResponseMessage response, CancellationToken ct)
     {
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            string code = "";
+            try
+            {
+                using var failure = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+                if (failure.RootElement.TryGetProperty("error", out var error))
+                {
+                    if (error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+                        code = (message.GetString() ?? "").Split(' ', ':')[0];
+                    if (!Regex.IsMatch(code, "^[A-Z0-9_]{2,60}$") && error.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String)
+                        code = status.GetString() ?? "";
+                }
+            }
+            catch (JsonException) { }
+            throw new FirebaseRequestException(Regex.IsMatch(code, "^[A-Z0-9_]{2,60}$") ? code : "", response.StatusCode);
+        }
         return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
     }
 }

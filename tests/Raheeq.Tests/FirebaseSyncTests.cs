@@ -134,6 +134,22 @@ public sealed class FirebaseSyncTests
         Assert.True(await firebase.PutAsync(Row("one"), null, default));
         Assert.Single(await firebase.ReadAsync(default));
     }
+    [Fact] public async Task InvalidLoginPreservesProviderCodeWithoutExposingTheSubmittedPassword()
+    {
+        var handler = new MockHttp(req =>
+        {
+            using var request = JsonDocument.Parse(req.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+            Assert.Equal("test@example.invalid", request.RootElement.GetProperty("email").GetString());
+            Assert.True(request.RootElement.GetProperty("returnSecureToken").GetBoolean());
+            return new HttpResponseMessage(HttpStatusCode.BadRequest)
+            { Content = new StringContent("""{"error":{"message":"INVALID_LOGIN_CREDENTIALS"}}""", Encoding.UTF8, "application/json") };
+        });
+        using HttpClient http = new(handler);
+        var e = await Assert.ThrowsAsync<FirebaseRequestException>(() => FirebaseSparkStore.SignInAsync(http, new("raheeq-test", new string('a', 24)), "test@example.invalid", "fake-only"));
+        Assert.Equal("INVALID_LOGIN_CREDENTIALS", e.Code);
+        Assert.DoesNotContain("fake-only", e.Message);
+    }
+
     private static HttpResponseMessage Reply(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     private sealed class MockHttp(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
