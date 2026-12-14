@@ -15,7 +15,6 @@ public partial class App : Application
   {
   await DatabaseBootstrap.InitializeAsync();
   var services = new ServiceCollection(); services.AddWpfBlazorWebView(); var options=DatabaseBootstrap.CreateOptions(); services.AddSingleton(options); services.AddSingleton<IBusinessStore, SqliteBusinessStore>();
-  services.AddSingleton<ICloudLocalStore>(new SqliteCloudStore(options, Path.Combine(DatabaseBootstrap.DataRoot, "FirebaseSync")));
 #if DEBUG
   services.AddBlazorWebViewDeveloperTools();
 #endif

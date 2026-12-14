@@ -2,11 +2,13 @@
 @inject Raheeq.Mobile.Services.OfflineOrderStore OfflineStore
 @inject NavigationManager Nav
 <main dir="rtl">@Body
-<Raheeq.Shared.UI.FirebaseSyncPanel MobileOrderSource="true" Visible='@(Nav.ToBaseRelativePath(Nav.Uri).TrimEnd('/') == "sync")' />
+<Raheeq.Shared.UI.FirebaseSyncPanel MobileOrderSource="true" DefaultProject="RaheeqFirebase" Visible='@(Nav.ToBaseRelativePath(Nav.Uri).TrimEnd('/') == "sync")' />
 </main>
 <NavMenu />
 
 @code {
+ // Firebase browser app settings are public; Firestore rules enforce owner access.
+ private static readonly Raheeq.Core.FirebaseSetup RaheeqFirebase = new("raheeq-8f63c", "AIzaSyAB2ND3PEx5ORhr-cz7VW1D2otvsRXOAqY");
  private bool started;
  protected override async Task OnAfterRenderAsync(bool firstRender){if(firstRender&&!started){started=true;await OfflineStore.StartAutomaticSyncAsync();}}
 }

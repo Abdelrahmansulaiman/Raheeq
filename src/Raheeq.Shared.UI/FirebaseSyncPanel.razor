@@ -11,8 +11,11 @@
         <p>مزامنة الطلبات مع حساب رحيق الخاص أثناء فتح التطبيق. البيانات المحلية تبقى على الجهاز.</p>
         @if (remote is null)
         {
-            <label>معرّف مشروع Firebase<input dir="ltr" @bind="project" autocomplete="off" /></label>
-            <label>مفتاح Web API العام<input dir="ltr" @bind="apiKey" autocomplete="off" /></label>
+            @if (DefaultProject is null)
+            {
+                <label>معرّف مشروع Firebase<input dir="ltr" @bind="project" autocomplete="off" /></label>
+                <label>مفتاح Web API العام<input dir="ltr" @bind="apiKey" autocomplete="off" /></label>
+            }
             <label>البريد<input dir="ltr" type="email" @bind="email" autocomplete="username" /></label>
             <label>كلمة المرور<input dir="ltr" type="password" @bind="password" autocomplete="current-password" /></label>
             <label><input type="checkbox" @bind="remember" /> إبقاء تسجيل الدخول على هذا الجهاز الخاص</label>
@@ -43,6 +46,7 @@
 @code {
     [Parameter] public bool Visible { get; set; }
     [Parameter] public bool MobileOrderSource { get; set; }
+    [Parameter] public FirebaseSetup? DefaultProject { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
     private string project = "", apiKey = "", email = "", password = "";
     private string status = "غير مربوط. لن ترسل النسخة الحالية بيانات للسحابة بدون تسجيل الدخول.";
@@ -69,7 +73,8 @@
             foreground = DotNetObjectReference.Create(this);
             await storage.InvokeVoidAsync("observe", lifetime.Token, foreground);
             var saved = await storage.InvokeAsync<SavedAuth?>("load", lifetime.Token);
-            if (saved is not null && await storage.InvokeAsync<bool>("pin", lifetime.Token, saved.Project.ProjectId, saved.Session.UserId))
+            if (saved is not null && (DefaultProject is null || saved.Project == DefaultProject) &&
+                await storage.InvokeAsync<bool>("pin", lifetime.Token, saved.Project.ProjectId, saved.Session.UserId))
             {
                 persisted = saved;
                 configuration = saved.Project;
@@ -92,7 +97,7 @@
         busy = true;
         try
         {
-            var requested = new FirebaseSetup(project.Trim(), apiKey.Trim());
+            var requested = DefaultProject ?? new FirebaseSetup(project.Trim(), apiKey.Trim());
             var session = await FirebaseSparkStore.SignInAsync(http, requested, email.Trim(), password, lifetime.Token);
             // Require actual permission to read the owner's ledger before pinning or activating the connection.
             await session.ReadAsync(lifetime.Token);
