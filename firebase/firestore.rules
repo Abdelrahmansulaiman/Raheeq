@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /owners/{uid}/raheeqRows/{key} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid && uid == 'REPLACE_WITH_FIREBASE_OWNER_UID';
+      }
+      function validRow() {
+        return (key.matches('^(order|expense|purchase)-[0-9a-f-]{36}$') || key == 'preferences-00000000-0000-0000-0000-000000000099')
+          && request.resource.data.keys().hasOnly(['json', 'modifiedAt'])
+          && request.resource.data.keys().hasAll(['json', 'modifiedAt'])
+          && request.resource.data.modifiedAt == request.time
+          && request.resource.data.json is string
+          && request.resource.data.json.size() <= 750000;
+      }
+      allow read: if isOwner();
+      allow create, update: if isOwner() && validRow();
+      allow delete: if false;
+    }
+  }
+}

@@ -63,7 +63,14 @@ window.raheeqDb = (() => {
     }
     return conflicts;
   };
-  const syncNow = async () => {
+  let lanRun;
+  const syncNow = () => {
+    if (lanRun) return lanRun;
+    lanRun = syncLan().finally(() => { lanRun = null; });
+    return lanRun;
+  };
+  const syncLan = async () => {
+    if (await cloudFlag()) throw new Error('FIREBASE_SYNC_ENABLED');
     const c = await config(); if (!c?.accessToken) throw new Error('NOT_PAIRED');
     try {
       await ensureInitialSyncBackup(c);
@@ -168,5 +175,37 @@ window.raheeqDb = (() => {
     const blob = new Blob([JSON.stringify({ format: 'raheeq-recovery-preview-v1', createdAt: new Date().toISOString(), preview, plan: recoveryPlan }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `raheeq-recovery-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  return { put: (s, v) => putInternal(s, v, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), getAll, getSettings: () => get('settings', 'business'), putSettings: v => putInternal('settings', { ...v, id: 'business', updatedAt: new Date().toISOString() }, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), pendingCount, exportPending, pair, syncNow, config, startAutoSync, previewRecovery, stageRecoveryJson, commitRecovery, exportRecoveryBackup };
+  const cloudFlag = () => get('sync', 'firebase-enabled');
+  const cloudBaseline = async scope => (await get('sync', 'firebase-base:' + scope))?.value ?? null;
+  const cloudSaveBaseline = (scope, value) => transaction('sync', 'readwrite', store => store.put({id: 'firebase-base:' + scope, value}));
+  const cloudBackup = async () => {
+    if (!await get('sync', 'firebase-pre-backup')) {
+      const snapshot = {};
+      for (const kind of ['orders', 'expenses', 'purchases', 'settings', 'products']) snapshot[kind] = await getAll(kind);
+      await backupRecoveryPlan({ kind: 'before-firebase', createdAt: new Date().toISOString(), snapshot });
+      await transaction('sync', 'readwrite', store => store.put({ id: 'firebase-pre-backup' }));
+    }
+    if (!await cloudFlag()) await transaction('sync', 'readwrite', store => store.put({ id: 'firebase-enabled' }));
+    await lanRun?.catch(() => {});
+  };
+  const cloudApplyPreferences = (prefs, expected) => cloudCas('settings', 'business', expected, current => ({ ...(current ?? {}), ...prefs, id: 'business', version: (current?.version ?? 0) + 1, updatedAt: new Date().toISOString(), synced: false }));
+  const cloudApply = (kind, id, remote, expected) => {
+    if (!['orders','expenses','purchases'].includes(kind) || remote.id !== id) throw new Error('INVALID_CLOUD_ROW');
+    return cloudCas(kind, id, expected, () => ({ ...remote, synced: false }));
+  };
+  const cloudCas = async (kind, id, expected, transform) => {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(kind, 'readwrite'), store = tx.objectStore(kind), read = store.get(id);
+      let applied = false;
+      read.onsuccess = () => {
+        if (JSON.stringify(read.result ?? null) !== JSON.stringify(expected ?? null)) return;
+        // Leave LAN acknowledgements untouched; data pulled by Firebase is authoritative only for Firebase.
+        store.put(transform(read.result)); applied = true;
+      };
+      tx.oncomplete = () => { db.close(); if (applied) dispatchEvent(new CustomEvent('raheeq-synced')); resolve(applied); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    });
+  };
+  return { cloudBackup, cloudApply, cloudApplyPreferences, cloudBaseline, cloudSaveBaseline, put: (s, v) => putInternal(s, v, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), getAll, getSettings: () => get('settings', 'business'), putSettings: v => putInternal('settings', { ...v, id: 'business', updatedAt: new Date().toISOString() }, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), pendingCount, exportPending, pair, syncNow, config, startAutoSync, previewRecovery, stageRecoveryJson, commitRecovery, exportRecoveryBackup };
 })();

@@ -1,6 +1,9 @@
 @inherits LayoutComponentBase
 @inject Raheeq.Mobile.Services.OfflineOrderStore OfflineStore
-<main dir="rtl">@Body</main>
+@inject NavigationManager Nav
+<main dir="rtl">@Body
+<Raheeq.Shared.UI.FirebaseSyncPanel Visible='@(Nav.ToBaseRelativePath(Nav.Uri).TrimEnd('/') == "sync")' />
+</main>
 <NavMenu />
 
 @code {
