@@ -175,6 +175,15 @@ window.raheeqDb = (() => {
     const blob = new Blob([JSON.stringify({ format: 'raheeq-recovery-preview-v1', createdAt: new Date().toISOString(), preview, plan: recoveryPlan }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `raheeq-recovery-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
+  const exportCloudOrdersBackup = async () => {
+    const orders = await getAll('orders');
+    const blob = new Blob([JSON.stringify({ format: 'raheeq-iphone-orders-v1', createdAt: new Date().toISOString(), orders })], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'raheeq-iphone-orders-' + new Date().toISOString().slice(0, 10) + '.json';
+    link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    return orders.length;
+  };
   const cloudFlag = () => get('sync', 'firebase-enabled');
   const cloudBaseline = async scope => (await get('sync', 'firebase-base:' + scope))?.value ?? null;
   const cloudSaveBaseline = (scope, value) => transaction('sync', 'readwrite', store => store.put({id: 'firebase-base:' + scope, value}));
@@ -207,5 +216,5 @@ window.raheeqDb = (() => {
       tx.onabort = () => { db.close(); reject(tx.error); };
     });
   };
-  return { cloudBackup, cloudApply, cloudApplyPreferences, cloudBaseline, cloudSaveBaseline, put: (s, v) => putInternal(s, v, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), getAll, getSettings: () => get('settings', 'business'), putSettings: v => putInternal('settings', { ...v, id: 'business', updatedAt: new Date().toISOString() }, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), pendingCount, exportPending, pair, syncNow, config, startAutoSync, previewRecovery, stageRecoveryJson, commitRecovery, exportRecoveryBackup };
+  return { exportCloudOrdersBackup, cloudBackup, cloudApply, cloudApplyPreferences, cloudBaseline, cloudSaveBaseline, put: (s, v) => putInternal(s, v, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), getAll, getSettings: () => get('settings', 'business'), putSettings: v => putInternal('settings', { ...v, id: 'business', updatedAt: new Date().toISOString() }, true).then(x => { dispatchEvent(new Event('raheeq-local-change')); return x; }), pendingCount, exportPending, pair, syncNow, config, startAutoSync, previewRecovery, stageRecoveryJson, commitRecovery, exportRecoveryBackup };
 })();

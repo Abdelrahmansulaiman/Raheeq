@@ -32,8 +32,13 @@ public interface ICloudRemoteStore
     Task<bool> PutAsync(CloudRow row, string? expectedUpdateTime, CancellationToken ct);
 }
 
-public sealed class CloudSyncEngine(ICloudLocalStore local)
+public enum CloudSyncPolicy { AllRecords, MobileOrderSource, DesktopOrderFollower }
+
+public sealed class CloudSyncEngine(ICloudLocalStore local, CloudSyncPolicy policy = CloudSyncPolicy.AllRecords)
 {
+    private const string DesktopSourceReady = "!desktop-iphone-source-seen";
+    private const string LocalOnly = "!desktop-legacy";
+    private bool InScope(string key) => policy == CloudSyncPolicy.AllRecords || key.StartsWith("order-", StringComparison.Ordinal);
     private readonly SemaphoreSlim gate = new(1, 1);
     public async Task<CloudSyncResult> SyncAsync(ICloudRemoteStore remote, CancellationToken ct = default)
     {
@@ -41,9 +46,17 @@ public sealed class CloudSyncEngine(ICloudLocalStore local)
         try
         {
             await local.PrepareBackupAsync(ct);
-            var localRows = (await local.ReadAsync(ct)).ToDictionary(x => x.Key);
-            var remoteRows = (await remote.ReadAsync(ct)).ToDictionary(x => x.Row.Key);
-            var baseline = await local.ReadBaselineAsync(remote.Scope, ct);
+            var localRows = (await local.ReadAsync(ct)).Where(x => InScope(x.Key)).ToDictionary(x => x.Key);
+            var remoteRows = (await remote.ReadAsync(ct)).Where(x => InScope(x.Row.Key)).ToDictionary(x => x.Row.Key);
+            var scope = policy == CloudSyncPolicy.AllRecords ? remote.Scope : remote.Scope + "/orders-v1";
+            var baseline = await local.ReadBaselineAsync(scope, ct);
+            if (policy == CloudSyncPolicy.DesktopOrderFollower && !baseline.ContainsKey(DesktopSourceReady))
+            {
+                foreach (var key in localRows.Keys) baseline[key] = LocalOnly;
+                if (remoteRows.Count > 0) baseline[DesktopSourceReady] = LocalOnly;
+                // Persist this before any writes so interruption cannot turn a laptop's older rows into new uploads.
+                await local.SaveBaselineAsync(scope, baseline, ct);
+            }
             int uploaded = 0, downloaded = 0;
             List<string> conflicts = [];
             foreach (var key in localRows.Keys.Union(remoteRows.Keys).Order(StringComparer.Ordinal))
@@ -54,7 +67,7 @@ public sealed class CloudSyncEngine(ICloudLocalStore local)
                 baseline.TryGetValue(key, out var ancestor);
                 var left = l?.Hash;
                 var right = r?.Row.Hash;
-                if (left == right) continue;
+                if (left == right || ancestor == LocalOnly && r is null) continue;
                 if (l is not null && (r is null && ancestor is null || r is not null && ancestor == right))
                 {
                     if (await remote.PutAsync(l, r?.UpdateTime, ct)) { baseline[key] = left!; uploaded++; }
@@ -71,7 +84,7 @@ public sealed class CloudSyncEngine(ICloudLocalStore local)
             foreach (var (key, row) in localRows)
                 if (remoteRows.TryGetValue(key, out var remoteRow) && row.Hash == remoteRow.Row.Hash)
                     baseline[key] = row.Hash;
-            await local.SaveBaselineAsync(remote.Scope, baseline, ct);
+            await local.SaveBaselineAsync(scope, baseline, ct);
             return new(uploaded, downloaded, conflicts);
         }
         finally { gate.Release(); }

@@ -5,8 +5,8 @@ service cloud.firestore {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid && uid == 'REPLACE_WITH_FIREBASE_OWNER_UID';
       }
-      function validRow() {
-        return (key.matches('^(order|expense|purchase)-[0-9a-f-]{36}$') || key == 'preferences-00000000-0000-0000-0000-000000000099')
+      function validOrder() {
+        return key.matches('^order-[0-9a-f-]{36}$')
           && request.resource.data.keys().hasOnly(['json', 'modifiedAt'])
           && request.resource.data.keys().hasAll(['json', 'modifiedAt'])
           && request.resource.data.modifiedAt == request.time
@@ -14,7 +14,7 @@ service cloud.firestore {
           && request.resource.data.json.size() <= 750000;
       }
       allow read: if isOwner();
-      allow create, update: if isOwner() && validRow();
+      allow create, update: if isOwner() && validOrder();
       allow delete: if false;
     }
   }

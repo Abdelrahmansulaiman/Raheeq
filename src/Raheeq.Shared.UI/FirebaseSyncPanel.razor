@@ -8,7 +8,7 @@
 {
     <section class="panel notice" dir="rtl">
         <h3>المزامنة السحابية عبر Firebase</h3>
-        <p>مزامنة الطلبات والمصاريف والمشتريات والأسعار المشتركة مع حساب رحيق الخاص. المزامنة تعمل أثناء فتح التطبيق؛ سجلّك يبقى محفوظًا على الجهاز عند غياب الإنترنت.</p>
+        <p>مزامنة الطلبات مع حساب رحيق الخاص أثناء فتح التطبيق. البيانات المحلية تبقى على الجهاز.</p>
         @if (remote is null)
         {
             <label>معرّف مشروع Firebase<input dir="ltr" @bind="project" autocomplete="off" /></label>
@@ -20,8 +20,20 @@
         }
         else
         {
-            <button disabled="@busy" @onclick="Run">مزامنة الآن</button>
+            @if (!syncStarted)
+            {
+                <p>@(MobileOrderSource ? "أول رفع للطلبات القديمة من هذا الآيفون فقط." : "طلبات ويندوز الموجودة قبل أول تشغيل تبقى محلية ولا تُرفع.")</p>
+                <button disabled="@busy" @onclick="StartSync">@(MobileOrderSource ? "ابدأ رفع طلبات الآيفون" : "ابدأ استقبال طلبات الآيفون")</button>
+            }
+            else
+            {
+                <button disabled="@busy" @onclick="Run">مزامنة الآن</button>
+            }
             <button disabled="@busy" @onclick="SignOut">تسجيل الخروج من Firebase</button>
+        }
+        @if (MobileOrderSource)
+        {
+            <button disabled="@busy" @onclick="ExportIPhoneOrders">تنزيل نسخة من كل طلبات الآيفون</button>
         }
         <p role="status">@status</p>
         @if (last is not null) { <p>آخر فحص محلي: @last.Value.ToLocalTime().ToString("g")</p> }
@@ -30,10 +42,11 @@
 
 @code {
     [Parameter] public bool Visible { get; set; }
+    [Parameter] public bool MobileOrderSource { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
     private string project = "", apiKey = "", email = "", password = "";
     private string status = "غير مربوط. لن ترسل النسخة الحالية بيانات للسحابة بدون تسجيل الدخول.";
-    private bool busy, remember, initialized;
+    private bool busy, remember, initialized, syncStarted;
     private DateTimeOffset? last;
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(30) };
     private readonly CancellationTokenSource lifetime = new();
@@ -44,7 +57,7 @@
     private CloudSyncEngine? engine;
     private SavedAuth? persisted;
     private Task? loop;
-    private sealed record SavedAuth(FirebaseSetup Project, FirebaseSession Session);
+    private sealed record SavedAuth(FirebaseSetup Project, FirebaseSession Session, bool SyncStarted = false);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -63,6 +76,8 @@
                 project = configuration.ProjectId;
                 apiKey = configuration.WebApiKey;
                 remember = true;
+                syncStarted = saved.SyncStarted;
+                status = "تم تسجيل الدخول. ابدأ المزامنة عندما تكون جاهزًا.";
                 remote = FirebaseSparkStore.Resume(http, configuration, saved.Session);
                 await Run();
             }
@@ -88,27 +103,43 @@
             }
             configuration = requested;
             remote = session;
+            status = "تم تسجيل الدخول. لم يتم إرسال أي طلب بعد.";
             await PersistIfChanged();
         }
         catch (Exception) when (!lifetime.IsCancellationRequested) { status = "تعذّر الربط. تحقق من حساب رحيق وصلاحيات Firestore والإنترنت. لم تتغير الطلبات."; }
         finally { password = ""; busy = false; }
-        if (remote is not null) await Run();
+    }
+    private async Task ExportIPhoneOrders()
+    {
+        if (!MobileOrderSource || busy) return;
+        try
+        {
+            var count = await JS.InvokeAsync<int>("raheeqDb.exportCloudOrdersBackup", lifetime.Token);
+            status = $"تم تجهيز ملف نسخة احتياطية لـ {count} طلب. احفظه بتطبيق الملفات.";
+        }
+        catch (Exception) when (!lifetime.IsCancellationRequested)
+        { status = "لم يتم تنزيل النسخة الاحتياطية. لا تبدأ النقل قبل حفظ النسخة."; }
+    }
+    private async Task StartSync()
+    {
+        syncStarted = true;
+        await Run();
     }
     private async Task PersistIfChanged()
     {
         if (!remember || configuration is null || remote is null || storage is null) return;
-        var next = new SavedAuth(configuration, remote.Session);
+        var next = new SavedAuth(configuration, remote.Session, syncStarted);
         if (next == persisted) return;
         await storage.InvokeVoidAsync("save", lifetime.Token, next);
         persisted = next;
     }
     private async Task Run()
     {
-        if (remote is null || busy || lifetime.IsCancellationRequested) return;
+        if (remote is null || busy || !syncStarted || lifetime.IsCancellationRequested) return;
         busy = true;
         try
         {
-            var result = await (engine ??= new CloudSyncEngine(CloudLocal)).SyncAsync(remote, lifetime.Token);
+            var result = await (engine ??= new CloudSyncEngine(CloudLocal, MobileOrderSource ? CloudSyncPolicy.MobileOrderSource : CloudSyncPolicy.DesktopOrderFollower)).SyncAsync(remote, lifetime.Token);
             await PersistIfChanged();
             last = DateTimeOffset.Now;
             status = result.Conflicts.Count > 0
@@ -136,7 +167,7 @@
     {
         if (storage is null || busy) return;
         await storage.InvokeVoidAsync("save", lifetime.Token, (object?)null);
-        remote = null; persisted = null; last = null;
+        remote = null; persisted = null; last = null; syncStarted = false;
         status = "تم تسجيل الخروج. الطلبات المحلية وملفات النسخ الاحتياطية بقيت كما هي.";
     }
     public async ValueTask DisposeAsync()

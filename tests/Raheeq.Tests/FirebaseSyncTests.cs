@@ -74,6 +74,33 @@ public sealed class FirebaseSyncTests
         Assert.Single(cloud.Rows);
     }
 
+    [Fact] public async Task PhoneSeedsOrdersOnlyAndDesktopNeverUploadsItsOldLedger()
+    {
+        var legacy = "order-" + Guid.NewGuid().ToString("D");
+        var early = "order-" + Guid.NewGuid().ToString("D");
+        var phoneId = "order-" + Guid.NewGuid().ToString("D");
+        var newDesktop = "order-" + Guid.NewGuid().ToString("D");
+        var laptop = new Local(); var phone = new Local(); var cloud = new Remote();
+        var d = new CloudSyncEngine(laptop, CloudSyncPolicy.DesktopOrderFollower);
+        var m = new CloudSyncEngine(phone, CloudSyncPolicy.MobileOrderSource);
+        laptop.Rows[legacy] = new(legacy, "{}");
+        Assert.Equal(0, (await d.SyncAsync(cloud)).Uploaded);
+        laptop.Rows[early] = new(early, "{}");
+        phone.Rows[Id] = Row("expense");
+        phone.Rows[phoneId] = new(phoneId, "{}");
+        Assert.Equal(1, (await m.SyncAsync(cloud)).Uploaded);
+        Assert.Equal(1, (await d.SyncAsync(cloud)).Downloaded);
+        laptop.Rows[legacy] = new(legacy, "{\"edit\":true}");
+        laptop.Rows[newDesktop] = new(newDesktop, "{}");
+        Assert.Equal(1, (await d.SyncAsync(cloud)).Uploaded);
+        Assert.Equal(1, (await m.SyncAsync(cloud)).Downloaded);
+        Assert.Equal(2, cloud.Rows.Count);
+        Assert.Contains(legacy, laptop.Rows.Keys);
+        Assert.DoesNotContain(legacy, cloud.Rows.Keys);
+        Assert.DoesNotContain(early, cloud.Rows.Keys);
+        Assert.DoesNotContain(Id, cloud.Rows.Keys);
+    }
+
     [Fact] public void StableOrderHashIgnoresStorageScaleTimeOffsetAndLineOrdering()
     {
         var first = new OrderLine { ProductName = "a", QuantityKg = 1.000m };
