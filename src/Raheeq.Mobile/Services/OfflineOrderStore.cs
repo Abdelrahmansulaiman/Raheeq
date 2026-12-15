@@ -25,23 +25,6 @@ public sealed class OfflineOrderStore(IJSRuntime js)
     public ValueTask ExportRecoveryBackupAsync() => js.InvokeVoidAsync("raheeqDb.exportRecoveryBackup");
 }
 
-public sealed class MobileBusinessSettings
-{
-    public string Id { get; set; } = "business";
-    public decimal MountainRetailPrice { get; set; } = 130m;
-    public decimal MountainWholesalePrice { get; set; } = 55m;
-    public decimal WildflowerRetailPrice { get; set; } = 100m;
-    public decimal WildflowerWholesalePrice { get; set; } = 55m;
-    public decimal AcquisitionCostPerKg { get; set; } = 20m;
-    public decimal WestBankDelivery { get; set; } = 20m;
-    public decimal JerusalemDelivery { get; set; } = 30m;
-    public decimal InsideDelivery { get; set; } = 70m;
-    public decimal DailyAdvertisingBudget { get; set; } = 50m;
-    public decimal MonthlyProfitTarget { get; set; }
-    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
-    public long Version { get; set; } = 1;
-}
-
 public sealed class MobileSyncStatus
 {
     public string? Url { get; set; }

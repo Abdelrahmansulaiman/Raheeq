@@ -7,10 +7,13 @@
 <EditForm Model="settings" OnValidSubmit="Save" class="order-card">
  <div class="field-row"><label>سعر جبلي قطاعي<InputNumber @bind-Value="settings.MountainRetailPrice" /></label><label>سعر جبلي جملة<InputNumber @bind-Value="settings.MountainWholesalePrice" /></label></div>
  <div class="field-row"><label>سعر زهور قطاعي<InputNumber @bind-Value="settings.WildflowerRetailPrice" /></label><label>سعر زهور جملة<InputNumber @bind-Value="settings.WildflowerWholesalePrice" /></label></div>
+ <div class="field-row"><label>سعر خلطة الطاقة / كغم<InputNumber @bind-Value="settings.EnergyBlendRetailPrice" min="0.01" /></label><label>تكلفة خلطة الطاقة / كغم<InputNumber @bind-Value="settings.EnergyBlendAcquisitionCost" min="0" placeholder="أدخل التكلفة الفعلية" /></label></div>
+ <div class="field-row"><label>سعر العكبر / كغم<InputNumber @bind-Value="settings.PropolisRetailPrice" min="0.01" placeholder="أدخل سعر البيع" /></label><label>تكلفة العكبر / كغم<InputNumber @bind-Value="settings.PropolisAcquisitionCost" min="0" placeholder="أدخل التكلفة الفعلية" /></label></div>
+ <div class="field-row"><label>سعر حبوب اللقاح / كغم<InputNumber @bind-Value="settings.BeePollenRetailPrice" min="0.01" placeholder="أدخل سعر البيع" /></label><label>تكلفة حبوب اللقاح / كغم<InputNumber @bind-Value="settings.BeePollenAcquisitionCost" min="0" placeholder="أدخل التكلفة الفعلية" /></label></div>
  <div class="field-row"><label>تكلفة الكيلو<InputNumber @bind-Value="settings.AcquisitionCostPerKg" /></label><label>ميزانية الإعلان اليومية<InputNumber @bind-Value="settings.DailyAdvertisingBudget" /></label></div>
  <div class="field-row"><label>توصيل الضفة<InputNumber @bind-Value="settings.WestBankDelivery" /></label><label>توصيل القدس<InputNumber @bind-Value="settings.JerusalemDelivery" /></label></div>
  <div class="field-row"><label>توصيل الداخل<InputNumber @bind-Value="settings.InsideDelivery" /></label><label>الهدف الشهري<InputNumber @bind-Value="settings.MonthlyProfitTarget" /></label></div>
  <button class="primary" type="submit">حفظ الإعدادات</button>@if(saved){<p class="success">تم حفظ الإعدادات وتطبيقها على الطلبات الجديدة</p>}
 </EditForm>
 <RecoverySettingsPanel />
-@code{string AppVersion=>typeof(OfflineOrderStore).Assembly.GetName().Version?.ToString(3)??"2.2.2";MobileBusinessSettings settings=new();bool saved;protected override async Task OnInitializedAsync()=>settings=await Store.GetSettingsAsync()??new();async Task Save(){settings.UpdatedAt=DateTimeOffset.UtcNow;settings.Version++;await Store.SaveSettingsAsync(settings);saved=true;}}
+@code{string AppVersion=>typeof(OfflineOrderStore).Assembly.GetName().Version?.ToString(3)??"2.2.3";MobileBusinessSettings settings=new();bool saved;protected override async Task OnInitializedAsync()=>settings=await Store.GetSettingsAsync()??new();async Task Save(){settings.UpdatedAt=DateTimeOffset.UtcNow;settings.Version++;await Store.SaveSettingsAsync(settings);saved=true;}}
