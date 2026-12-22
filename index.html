@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>رحيق</title>
+    <meta name="theme-color" content="#b66b05" />
+    <!-- Match the deployed path before building so the offline manifest hashes the final HTML. -->
+    <base href="/Raheeq/" />
+    <script>if (location.pathname.split('/')[1] !== 'Raheeq') document.querySelector('base').href = '/';</script>
+    <link href="_framework/dotnet.95ht3vs1am.js" rel="preload" as="script" fetchpriority="high" crossorigin="anonymous" integrity="sha256-80QuzRgW2GaYOH2MMQqgkdXpvW3BaJvGT5gZTkrgqLw=" />
+    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/numeric-keypad.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link href="Raheeq.Mobile.styles.css" rel="stylesheet" />
+    <link href="manifest.webmanifest" rel="manifest" />
+    <link rel="apple-touch-icon" sizes="512x512" href="raheeq-logo.jpg" />
+    <link rel="apple-touch-icon" sizes="192x192" href="raheeq-logo.jpg" />
+    <script type="importmap">{
+  "imports": {
+    "./_framework/blazor.webassembly.js": "./_framework/blazor.webassembly.sqtsbfbg9z.js",
+    "./_framework/dotnet.js": "./_framework/dotnet.95ht3vs1am.js",
+    "./_framework/dotnet.native.js": "./_framework/dotnet.native.bbiwzaak48.js",
+    "./_framework/dotnet.runtime.js": "./_framework/dotnet.runtime.l54crp4aof.js"
+  },
+  "scopes": {},
+  "integrity": {
+    "./_framework/blazor.webassembly.js": "sha256-bENDTeVDygKcWY0OWLqeiW3G77gsr9+HwOycG+C0gYA=",
+    "./_framework/blazor.webassembly.sqtsbfbg9z.js": "sha256-bENDTeVDygKcWY0OWLqeiW3G77gsr9+HwOycG+C0gYA=",
+    "./_framework/dotnet.95ht3vs1am.js": "sha256-80QuzRgW2GaYOH2MMQqgkdXpvW3BaJvGT5gZTkrgqLw=",
+    "./_framework/dotnet.js": "sha256-80QuzRgW2GaYOH2MMQqgkdXpvW3BaJvGT5gZTkrgqLw=",
+    "./_framework/dotnet.native.bbiwzaak48.js": "sha256-SdDlvEu8c0iHGxmLq87F729/b/ZV4MXsRiYPEBeHugI=",
+    "./_framework/dotnet.native.js": "sha256-SdDlvEu8c0iHGxmLq87F729/b/ZV4MXsRiYPEBeHugI=",
+    "./_framework/dotnet.runtime.js": "sha256-CV91s0qrgeRX6YQJtZMc3TAjlZUHYJFvXPEmv2nIgjE=",
+    "./_framework/dotnet.runtime.l54crp4aof.js": "sha256-CV91s0qrgeRX6YQJtZMc3TAjlZUHYJFvXPEmv2nIgjE="
+  }
+}</script>
+    <script src="js/raheeq-db.js"></script>
+    <script src="js/numeric-keypad.js?v=20261206"></script>
+</head>
+
+<body>
+    <div id="app">
+        <svg class="loading-progress">
+            <circle r="40%" cx="50%" cy="50%" />
+            <circle r="40%" cx="50%" cy="50%" />
+        </svg>
+        <div class="loading-progress-text"></div>
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+    <script src="_framework/blazor.webassembly.sqtsbfbg9z.js"></script>
+    <script>if ('serviceWorker' in navigator && (window.isSecureContext || location.hostname === 'localhost')) { navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).catch(() => {}); }</script>
+</body>
+
+</html>
