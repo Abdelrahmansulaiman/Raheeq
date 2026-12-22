@@ -16,4 +16,4 @@
  <button class="primary" type="submit">حفظ الإعدادات</button>@if(saved){<p class="success">تم حفظ الإعدادات وتطبيقها على الطلبات الجديدة</p>}
 </EditForm>
 <RecoverySettingsPanel />
-@code{string AppVersion=>typeof(OfflineOrderStore).Assembly.GetName().Version?.ToString(3)??"2.2.3";MobileBusinessSettings settings=new();bool saved;protected override async Task OnInitializedAsync()=>settings=await Store.GetSettingsAsync()??new();async Task Save(){settings.UpdatedAt=DateTimeOffset.UtcNow;settings.Version++;await Store.SaveSettingsAsync(settings);saved=true;}}
+@code{string AppVersion=>typeof(OfflineOrderStore).Assembly.GetName().Version?.ToString(3)??"2.2.4";MobileBusinessSettings settings=new();bool saved;protected override async Task OnInitializedAsync()=>settings=await Store.GetSettingsAsync()??new();async Task Save(){settings.UpdatedAt=DateTimeOffset.UtcNow;settings.Version++;await Store.SaveSettingsAsync(settings);saved=true;}}

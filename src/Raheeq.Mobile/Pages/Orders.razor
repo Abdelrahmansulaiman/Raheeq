@@ -16,7 +16,7 @@
  List<Order> orders=[]; List<Purchase> purchases=[]; MobileBusinessSettings settings=new(); string filter="all";
  decimal DeliveredProfit=>orders.Where(x=>x.Status==OrderStatus.Delivered).Sum(x=>FinancialCalculator.CalculateOrder(x).Contribution)-(DeliveredDays*settings.DailyAdvertisingBudget);
  int DeliveredDays=>orders.Where(x=>x.Status==OrderStatus.Delivered).Select(x=>x.Date).Distinct().Count();
- decimal Stock(string name)=>purchases.Where(x=>!x.IsDeleted&&x.ProductName==name).Sum(x=>x.QuantityKg)-orders.SelectMany(x=>x.Lines).Where(x=>x.ProductName==name).Sum(x=>x.QuantityKg);
+ decimal Stock(string name)=>InventoryCalculator.AvailableFromPurchases(purchases,orders,name);
  IEnumerable<Order> FilteredOrders=>filter switch{"all"=>orders,"delivered"=>orders.Where(x=>x.Status==OrderStatus.Delivered),"returned"=>orders.Where(x=>x.Status==OrderStatus.Returned),_=>orders.Where(x=>x.Status is OrderStatus.Dispatched or OrderStatus.Preparing or OrderStatus.New)};
  protected override async Task OnInitializedAsync(){orders=await Store.GetAllAsync();purchases=await Store.GetPurchasesAsync();settings=await Store.GetSettingsAsync()??new();}
  IJSObjectReference? syncModule, syncListener;
@@ -29,7 +29,7 @@
      syncListener = await syncModule.InvokeAsync<IJSObjectReference>("subscribeOrderUpdates", renderer);
      await RefreshFromCloud();
  }
- [JSInvokable] public Task RefreshFromCloud() => InvokeAsync(async () => { orders = await Store.GetAllAsync(); StateHasChanged(); });
+ [JSInvokable] public Task RefreshFromCloud() => InvokeAsync(async () => { orders = await Store.GetAllAsync(); purchases = await Store.GetPurchasesAsync(); StateHasChanged(); });
  public async ValueTask DisposeAsync()
  {
      if (syncListener is not null) { await syncListener.InvokeVoidAsync("stop"); await syncListener.DisposeAsync(); }
